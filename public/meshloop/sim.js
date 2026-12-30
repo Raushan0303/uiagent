@@ -1,5 +1,5 @@
-/* Three pages under the film: real runs, played again in paper (window.meshloopRuns). A page holds still while you scroll, and your
-   scrolling plays it; a hand on its controls takes over until you scroll on. Empty .box elements say where a picture goes. */
+/* Three pages under the film: real runs, played again in paper (window.meshloopRuns). One scroll is one step, however hard it was: the
+   step plays at its own pace, and then the page waits. A hand on the controls takes over until the next scroll. Empty .box elements say where a picture goes. */
 (() => {
   const { TAU, clamp, mix, seg, io, out, inn, spring, rnd, C, box, ring, sv, Bit, once, print, robot, coin, log, pencil, stamper, poker, tick, torn, wanted } = window.paper;
   const F = window.meshloopFilm, { bank, letter, keyed } = F.parts, D = window.meshloopRuns, $ = (i) => document.getElementById(i), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -53,7 +53,7 @@
     /** at: where it stands, u: how far a kill has come (0..1), n: how many came before it */
     now(dt) {
       if (this.drag) return { at: this.drag, u: 0, n: 0, held: 1 }; if (this.hand) { this.hand.t += dt; return { at: this.hand.k, u: still ? 1 : clamp(this.hand.t / 6.4), n: 0 }; }
-      const p = this.p; if (p >= LAST) { this.end = Math.max(Math.min(1, this.end + dt / 5), (p - LAST) / (1 - LAST)); return { at: mix(26, N, io(this.end)), u: 0, n: 3, all: this.end }; } this.end = 0;
+      const p = this.p; if (p >= LAST) { this.end = (p - LAST) / (1 - LAST); return { at: mix(26, N, io(this.end)), u: 0, n: 3, all: this.end }; } this.end = 0;
       const [k, a, b, x, y] = PLOT.find((s) => p < s[2]), f = seg(p, a, b), n = DEAD.filter((d) => k === "kill" ? d < x : d <= x).length; return k === "walk" ? { at: mix(x, y, f), u: 0, n } : { at: x, u: Math.max(.001, f), n };
     },
     draw(g, B, dt, c, V) {
@@ -92,7 +92,7 @@
       if (!S.held && +$("cut").value !== K) $("cut").value = K;
       // few words
       if (S.held) say(`Here: ${r.at}.`, "Let go to kill it."); else if (all) { const m = Math.max(26, Math.round(at)); say(S.all < 1 ? `${m} kills. 0 went wrong.` : "106 kills. 0 went wrong.", S.all < 1 ? "The same, at every step." : "12,328 more at random moments: also 0. Now you: drag it, and let go."); }
-      else if (!dead) say(at < 1.5 ? "A robot does a job." : "Every step goes into the log.", at < 1.5 ? "Scroll, and somebody will kill it." : n ? "Now another place." : "Until somebody comes."); else say(`Killed ${past(r.at)}.`, act > .12 ? did(r) : come > 0 ? "A new one comes, and reads the log." : "");
+      else if (!dead) say(at < 1.5 ? "A robot does a job." : "Every step goes into the log.", at < 1.5 ? "Scroll, and somebody will kill it." : n ? "Now it dies at another place." : "Until somebody comes."); else say(`Killed ${past(r.at)}.`, act > .12 ? did(r) : come > 0 ? "A new one comes, and reads the log." : u > .3 && !this.hand ? "Scroll, and a new one comes." : "");
     } };
   const say = (b, s) => { put("at", b); put("why", s); };
 
@@ -136,7 +136,6 @@
 
   /* ---- the player: where you have scrolled to is where the story is ---- */
   const slides = [["kill", kill], ["part", part], ["cash", cash]].map(([id, it]) => { const sec = $(id), cv = sec.querySelector("canvas"), tear = sec.querySelector(".tear"); return { id, it, sec, pin: sec.firstElementChild, cv, tear, g: cv.getContext("2d"), boxes: [] }; }), stage = $("stage"), head = document.querySelector(".top");
-  const PACE = { kill: .17, part: .2, cash: .26 };   // how much of a page can go by in a second, however hard you scroll
   function fit() {
     const [W, H] = F.px, u = F.k / F.dpr; for (const s of slides) {
       if (s.cv.width !== W || s.cv.height !== H) { s.cv.width = W; s.cv.height = H; } s.g.k = s.g.u = F.k; const o = s.pin.getBoundingClientRect(); s.boxes = [...s.sec.querySelectorAll(".box")].map((b) => { const r = b.getBoundingClientRect(); return { x: (r.left - o.left) / u, y: (r.top - o.top) / u, w: r.width / u, h: r.height / u }; });
@@ -145,17 +144,54 @@
   }
   let c = 0, last = 0, was = "", vh = innerHeight;
   function paint(s, dt) { const g = s.g; F.back(g, c, 0); s.it.draw(g, s.boxes, dt, c, F.V); }
+/* ---- the steps. i: the page, p: how far its story is then, way: [seconds, p] on the way there; a step without a way lays the next sheet on the last ---- */
+  const walkDie = (a, b, c, w) => [[0, a], [w, b], [w + 1.9, c]], STEPS = [{ i: -1, p: 0 }, { i: 0, p: 0 },
+    { i: 0, p: .1446, way: walkDie(0, .08, .1446, 1.8) }, { i: 0, p: .2695, way: [[0, .1446], [3.6, .2695]] }, { i: 0, p: .418, way: walkDie(.27, .35, .418, 2.1) }, { i: 0, p: .5495, way: [[0, .418], [3.6, .5495]] },
+    { i: 0, p: .698, way: walkDie(.55, .63, .698, 2.1) }, { i: 0, p: .8295, way: [[0, .698], [4, .8295]] }, { i: 0, p: 1, way: [[0, .83], [4.6, 1]] },
+    { i: 1, p: 0 }, ...[1, 2, 3, 4].map((k) => ({ i: 1, p: k / 5 + .15, way: [[0, k / 5 + .0001], [3, k / 5 + .15]] })), { i: 2, p: 0 }, { i: 2, p: .46, way: [[0, .03], [3, .46]] }, { i: 2, p: .94, way: [[0, .53], [3, .94]] }];
+  const mine = [0, 1, 2].map((i) => STEPS.filter((s) => s.i === i)), START = [0, 1, 2].map((i) => STEPS.findIndex((s) => s.i === i)); STEPS.forEach((s) => { if (s.i >= 0) s.k = mine[s.i].indexOf(s) / (mine[s.i].length - 1); });
+  const level = (s) => { if (s.i < 0) return 0; const e = slides[s.i].sec; return e.offsetTop + s.k * (e.offsetHeight - vh * (s.i < 2 ? 2 : 1)); };   // where the scrollbar stands at a step
+  let cur = 0, move = null, own = 0, idle = 0;
+  const film = () => document.body.classList.contains("film"), free = () => { kill.hand = null; kill.drag = 0; part.hand = cash.hand = false; };
+  const roll = (y) => { own = y; scrollTo({ top: y, behavior: "instant" }); };
+  function rest(n) { cur = n; move = null; slides.forEach((s, i) => { const a = STEPS[n]; s.it.p = i === a.i ? a.p : i < a.i ? mine[i].at(-1).p : 0; }); dashes(); }
+  /** one step on (1) or back (-1). While one is playing, another scroll only makes it finish sooner. */
+  function step(d) {
+    if (move) { move.rate = 3; return; } const n = clamp(cur + d, 0, STEPS.length - 1), a = STEPS[cur], b = STEPS[n]; if (n === cur) return; free(); const y0 = level(a), y1 = level(b);
+    if (a.i !== b.i) move = { n, y0, y1, t: 0, len: .95, rate: 1 }; else if (d > 0) move = { n, y0, y1, t: 0, len: b.way.at(-1)[0], way: b.way, rate: 1 }; else if (b.i) { roll(y1); rest(n); return; } else move = { n, y0, y1, t: 0, len: .7, way: [[0, a.p], [.7, b.p]], rate: 1 };
+    if (a.i < b.i) slides[b.i].it.p = 0; cur = n; dashes();
+  }
+  function go(id) { free(); const n = START[slides.findIndex((s) => s.id === id)]; if (cur === n) return; move = { n, y0: scrollY, y1: level(STEPS[n]), t: 0, len: .95, rate: 1 }; slides[STEPS[n].i].it.p = 0; cur = n; dashes(); }
+  function run(dt) {
+    if (!move) return; const m = move; m.t = Math.min(m.len, m.t + dt * m.rate); const f = m.t / m.len; roll(mix(m.y0, m.y1, m.way ? f : io(f)));
+    if (m.way) { const w = m.way, j = Math.max(1, w.findIndex((k) => k[0] >= m.t)); slides[STEPS[m.n].i].it.p = mix(w[j - 1][1], w[j][1], seg(m.t, w[j - 1][0], w[j][0])); } if (f >= 1) rest(m.n);
+  }
+  // the light dashes at the side: how many steps this page has, and where you are
+  const side = $("steps"); let drawn = "";
+  function dashes() { const i = STEPS[cur].i, k = i < 0 ? 0 : cur - START[i], key = i + "|" + k; document.body.classList.toggle("inside", i >= 0); if (key === drawn || i < 0) return; if (drawn.split("|")[0] !== String(i)) side.replaceChildren(...mine[i].map(() => document.createElement("i"))); drawn = key; [...side.children].forEach((e, j) => e.className = j <= k ? "on" : ""); $("next").classList.toggle("last", cur === STEPS.length - 1); }
+
   function frame(n) {
-    requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (document.hidden || document.body.classList.contains("film")) { if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } c += still ? 0 : dt;
-    const key = F.px + "|" + F.k; if (key !== was) { was = key; fit(); } vh = slides[0].pin.offsetHeight; const top = slides.map((s) => s.sec.getBoundingClientRect().top);
+    requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (document.hidden || film()) { if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } c += still ? 0 : dt;
+    const key = F.px + "|" + F.k; if (key !== was) { was = key; fit(); vh = slides[0].pin.offsetHeight; if (!still && !move) roll(level(STEPS[cur])); } vh = slides[0].pin.offsetHeight; if (!still) run(dt); const top = slides.map((s) => s.sec.getBoundingClientRect().top);
+    // the scrollbar itself, or a jump of the browser: take the nearest step
+    if (!still && !move) { if (Math.abs(scrollY - own) > 2) { idle = own === scrollY ? idle : n; own = scrollY; } else if (idle && n - idle > 160) { idle = 0; let b = 0; STEPS.forEach((s, i) => { if (Math.abs(level(s) - scrollY) < Math.abs(level(STEPS[b]) - scrollY)) b = i; }); roll(level(STEPS[b])); if (b !== cur) { free(); rest(b); } } }
     if (!still) { const f = clamp(1 - top[0] / vh), v = f > 0 && f < 1 ? `translateY(${(-f * vh * .09).toFixed(1)}px)` : ""; if (stage.style.transform !== v) stage.style.transform = head.style.transform = v; }
     slides.forEach((s, i) => {
-      const it = s.it, next = i < 2 ? top[i + 1] : 1e9, h = s.sec.offsetHeight, f = i < 2 && !still ? clamp(1 - next / vh) : 0, v = f > 0 && f < 1 ? `translateY(${(-f * 9).toFixed(2)}%)` : ""; if (s.pin.style.transform !== v) s.pin.style.transform = v;
-      const want = clamp(-top[i] / Math.max(1, h - vh * (i < 2 ? 2 : 1))); if (still) { it.p = 1; } else { const d = (want - it.p) * (1 - Math.exp(-dt * 9)), m = PACE[s.id] * dt; it.p = Math.abs(want - it.p) < .0004 ? want : it.p + clamp(d, -m * 3, m); }
-      if (it.hand && Math.abs(scrollY - it.y0) > 90) { it.hand = it === kill ? null : false; }
-      if (top[i] >= vh - 1 || i < 2 && next < vh * .5 || i === 2 && top[i] + h < 2) { if (top[i] >= vh) it.p = 0; return; } paint(s, dt);
+      const next = i < 2 ? top[i + 1] : 1e9, f = i < 2 && !still ? clamp(1 - next / vh) : 0, v = f > 0 && f < 1 ? `translateY(${(-f * 9).toFixed(2)}%)` : ""; if (s.pin.style.transform !== v) s.pin.style.transform = v; if (still) s.it.p = 1;
+      if (top[i] >= vh - 1 || i < 2 && next < vh * .5 || top[i] + s.sec.offsetHeight < 2) return; paint(s, dt);
     });
   }
+
+  /* one gesture is one step. A trackpad goes on sending for a second after the fingers have left: only a pause or a new push counts as another one */
+  let heard = 0, force = 0, used = false, sum = 0, since = 0;
+  addEventListener("wheel", (e) => {
+    if (still || film() || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); const n = performance.now(), d = Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1);
+    if (n - heard > 170 || n - since > 500 && d > force * 1.7 + 14) { used = false; sum = 0; force = 0; } heard = n; force = Math.max(d, force * .94); sum += Math.sign(e.deltaY) * d; if (!used && Math.abs(sum) > 5) { used = true; since = n; step(Math.sign(sum)); }
+  }, { passive: false });
+  let finger = null; addEventListener("touchstart", (e) => { finger = e.touches.length === 1 && e.target !== $("cut") ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+  addEventListener("touchmove", (e) => { if (still || film() || e.touches.length > 1) return; if (e.target !== $("cut") && e.cancelable) e.preventDefault(); if (!finger) return; const y = finger.y - e.touches[0].clientY, x = finger.x - e.touches[0].clientX; if (Math.abs(y) > 26 && Math.abs(y) > Math.abs(x)) { finger = null; step(Math.sign(y)); } }, { passive: false });
+  addEventListener("keydown", (e) => { if (still || film() || e.altKey || e.ctrlKey || e.metaKey || e.target === $("cut")) return; const k = e.key, b = e.target.closest?.("button,a"), d = k === "ArrowDown" || k === "PageDown" || k === " " && !e.shiftKey && !b ? 1 : k === "ArrowUp" || k === "PageUp" || k === " " && !b ? -1 : 0; if (d) { e.preventDefault(); if (!e.repeat) step(d); } });
+  $("next").onclick = () => step(1); if (!still) document.documentElement.classList.add("step");
   /* cut the paper of these pages as the page opens, before anybody comes to them */
   function ahead() {
     if (!F.k) return setTimeout(ahead, 300); fit(); const pile = [], see = (s) => { for (const b of wanted(() => { F.back(s.g, 0, 0); s.it.draw(s.g, s.boxes, 0, 1, F.V); })) if (!pile.includes(b)) pile.push(b); };
@@ -163,14 +199,14 @@
     for (const f of [ASK, YES, NO]) pile.push(f()); for (const b of pile) b.bake(F.k);
   }
   setTimeout(ahead, 60);
-  const hold = (it, v) => { it.hand = v; it.y0 = scrollY; };
+  const hold = (it, v) => { it.hand = v; };
   const cut = $("cut"), die = (k) => { kill.drag = 0; kill.used = true; hold(kill, { k: clamp(Math.round(k), 1, N), t: 0 }); }; cut.max = N;
   cut.oninput = () => { kill.hand = null; kill.drag = +cut.value; cut.setAttribute("aria-valuetext", D.kills[cut.value - 1].at); }; cut.onchange = () => die(+cut.value); $("now").onclick = () => die(kill.hand ? kill.hand.k : kill.now(0).at);
   document.querySelectorAll("[data-part]").forEach((b) => b.onclick = () => { const m = part.m === b.dataset.part && b.getAttribute("aria-pressed") === "false" ? "on" : b.dataset.part; hold(part, true); part.pick(m); part.t = 0; });
   document.querySelectorAll("[data-way]").forEach((b) => b.onclick = () => { hold(cash, true); cash.pick(b.dataset.way); cash.t = 0; });
-  document.querySelector(".down").onclick = (e) => { e.preventDefault(); $("kill").scrollIntoView({ behavior: still ? "auto" : "smooth" }); };
+  document.querySelector(".down").onclick = (e) => { e.preventDefault(); still ? $("kill").scrollIntoView() : step(1); };
   part.pick("on"); cash.pick("naive"); addEventListener("resize", () => was = ""); document.fonts?.ready.then(() => was = ""); document.fonts?.load(MONO(20)); if (still) kill.hand = { k: 14, t: 9 };
   requestAnimationFrame((n) => { last = n; frame(n); });
   /** for the tests: a page as it is at p of its story, or after a hand chose something, some seconds ago */
-  window.meshloopSim = { slides, kill, part, cash, at(id, p, choice, t = 9) { fit(); const s = slides.find((x) => x.id === id), it = s.it; it.p = p; it.hand = null; if (choice != null) { if (it === kill) it.hand = { k: choice, t }; else { it.hand = true; it.pick(choice); it.t = t; } it.y0 = scrollY; } if (it === kill) it.end = 0; c = 2 + p * 9; paint(s, 0); } };
+  window.meshloopSim = { slides, kill, part, cash, STEPS, go, get cur() { return cur; }, get moving() { return !!move; }, at(id, p, choice, t = 9) { fit(); const s = slides.find((x) => x.id === id), it = s.it; it.p = p; it.hand = null; if (choice != null) { if (it === kill) it.hand = { k: choice, t }; else { it.hand = true; it.pick(choice); it.t = t; } } if (it === kill) it.end = 0; c = 2 + p * 9; paint(s, 0); } };
 })();

@@ -33,8 +33,9 @@ def part(name,w=1280,h=800,touch=False,scale=1):
             g.keyboard.press('Escape'); g.wait_for_timeout(300); ok('Escape closes it',g.evaluate('document.body.className'),not T()[2] and not g.evaluate("document.body.classList.contains('film')")); L=lambda q:g.evaluate("q=>[...document.querySelectorAll(q)].filter(a=>a.getClientRects().length).map(a=>a.href.split('/')[4])",q); ok('both projects are one press away',L('header a'),L('header a')==['agent-mesh','infer-route']==L('#end .go a')); ok('nothing wider than the screen',g.evaluate('document.documentElement.scrollWidth'),g.evaluate('document.documentElement.scrollWidth<=innerWidth'))
         if name=='smooth':
             F="""ms=>new Promise(r=>{const d=[];let l=performance.now(),s=l;(function f(n){d.push(n-l);l=n;n-s<ms?requestAnimationFrame(f):(d.sort((a,b)=>a-b),r([Math.round(1000*d.length/d.reduce((a,b)=>a+b)),+d[d.length*.95|0].toFixed(1),+d.at(-1).toFixed(1)]))})(l)})"""
-            g.evaluate("()=>{window.glide=(a,b,ms)=>{const s=performance.now();(function f(n){const k=Math.min(1,(n-s)/ms);scrollTo(0,a+(b-a)*k);k<1&&requestAnimationFrame(f)})(s)}}")
-            for d in('kill','part','cash'): g.evaluate("d=>{const e=document.getElementById(d),t=e.offsetTop,h=innerHeight;glide(t-h,t+e.offsetHeight-(d==='cash'?1:2)*h,d==='kill'?11000:6500)}",d); f=g.evaluate(F,11000 if d=='kill' else 6500); ok('scrolling through '+d,f,f[0]>=57)
+            g.evaluate("meshloopSim.go('kill')"); g.wait_for_function('!meshloopSim.moving'); worst={}
+            for n in range(2,g.evaluate('meshloopSim.STEPS.length')): g.keyboard.press('PageDown'); f=g.evaluate(F,2600); g.wait_for_function('!meshloopSim.moving'); worst[n]=f
+            low=min(worst.values()); ok(f'{len(worst)} steps, the slowest',low,low[0]>=54); ok('all steps together, frames a second',round(sum(x[0] for x in worst.values())/len(worst),1),sum(x[0] for x in worst.values())/len(worst)>=57.5)
             g.evaluate("scrollTo({top:0,behavior:'instant'})"); g.wait_for_timeout(2500); ok('the front: frames a second, 95 of 100 under, worst (ms)',(f:=g.evaluate(F,3000)),f[0]>=57); g.click('#pill')
             for a in(2,30,57,71,79): g.evaluate("t=>{const b=document.getElementById('bar');b.value=t;b.dispatchEvent(new Event('input'))}",a); g.wait_for_timeout(150); f=g.evaluate(F,4000); ok(f'the film from {a} s',f,f[0]>=57)
         if name=='words':   # is every sentence really on the picture, just before its scene ends?
@@ -43,24 +44,35 @@ def part(name,w=1280,h=800,touch=False,scale=1):
             low=[x for x in r if x[1]<8]; ok(f'{len(r)} lines, share of ink where they stand: least',min(r,key=lambda x:x[1]),not low)
             for x in low: out.append('     missing: '+str(x))
         if name in('slides','slides-phone'):   # a page holds still while it is scrolled through, and does what a hand tells it
-            Q=lambda i:g.inner_text('#'+i).replace('\xa0',' '); P=lambda d:g.evaluate("d=>[meshloopSim[d].p,Math.round(document.querySelector('#'+d+' .pin').getBoundingClientRect().top)]",d); go=lambda d:(g.evaluate("d=>document.getElementById(d).scrollIntoView({behavior:'instant'})",d),g.wait_for_timeout(350))
-            by=(lambda y:(g.mouse.move(w/2,h/2),g.mouse.wheel(0,y))) if not touch else (lambda y:g.evaluate('y=>scrollBy(0,y)',y))
-            def through(d,step,wait):   # everything the page says while somebody scrolls through it, and whether it stood still
-                go(d); g.wait_for_timeout(500); seen=[Q('at')]; moved=0; H=g.evaluate("d=>document.getElementById(d).offsetHeight",d)
-                for _ in range(int((H-2*h)/step)): by(step); g.wait_for_timeout(wait); t=[Q(x) for x in dict(kill=['at','why'],part=['wrong','harm'],cash=['got'])[d]]; seen+=[x for x in t if x not in seen]; moved=max(moved,abs(P(d)[1]))
-                return seen,moved
-            seen,moved=through('kill',h/8,260); g.wait_for_timeout(5600); seen+=[Q('at')]; want=['A robot does a job.','Killed while the model was answering.','Killed after the charge went out.','Same key again, so it counts once.','Killed after the email went out.','106 kills. 0 went wrong.']; miss=[x for x in want if x not in seen]; ok('scrolling plays the whole story',miss or len(seen),not miss); ok('and the page stands still meanwhile',moved,moved<2); pic('end')
-            y=g.evaluate('scrollY'); by(h); g.wait_for_timeout(700); by(h); g.wait_for_timeout(900); ok('then the next sheet lies on it',P('part'),P('part')[1]==0 and g.evaluate("document.elementFromPoint(innerWidth/2,innerHeight/2).closest('.sim').id")=='part')
-            g.evaluate('scrollTo(0,0)'); g.wait_for_timeout(400); go('kill'); g.wait_for_timeout(300); by(h*2.6); g.wait_for_timeout(500); ok('a hard scroll does not skip: the story keeps its pace',round(P('kill')[0],2),P('kill')[0]<.3); g.evaluate("scrollBy(0,-9e3)"); go('kill'); g.wait_for_timeout(2500)
+            Q=lambda i:g.inner_text('#'+i).replace('\xa0',' '); C=lambda:g.evaluate('meshloopSim.cur'); N=g.evaluate('meshloopSim.STEPS.length')
+            done=lambda:g.wait_for_function('!meshloopSim.moving',timeout=30000)
+            # a push of the fingers: it swells, and then dies away for more than a second, as a trackpad sends it
+            push=lambda big=60,d=1:g.evaluate("([big,d])=>new Promise(r=>{let i=0;(function f(){const v=i<6?big*(i+1)/6:big*Math.exp(-(i-6)/16);if(v<.6)return r(i);document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:v*d,bubbles:true,cancelable:true}));i++;setTimeout(f,16)})()})",[big,d])
+            def swipe(d=1): g.evaluate("d=>{const t=document.elementFromPoint(innerWidth/2,innerHeight*.5),f=(y)=>new Touch({identifier:1,target:t,clientX:200,clientY:y}),e=(n,y)=>t.dispatchEvent(new TouchEvent(n,{touches:n==='touchend'?[]:[f(y)],changedTouches:[f(y)],bubbles:true,cancelable:true}));e('touchstart',500);for(let i=1;i<30;i++)e('touchmove',500-d*i*14);e('touchend',90)}",d)
+            on=(lambda:swipe()) if touch else (lambda:push())
+            def go(d): g.evaluate("d=>meshloopSim.go(d)",d); done(); g.wait_for_timeout(120)
+            say=[]; at=[]
+            for n in range(1,N): on(); done(); g.wait_for_timeout(200); at.append(C()); say.append([Q('at'),Q('why'),Q('wrong'),Q('got')]); (O and g.screenshot(path=f'{O}{name}-step{n:02}.jpg',type='jpeg',quality=80))
+            ok('one push, one step, to the end',at,at==list(range(1,N)))
+            want=[(1,0,'A robot does a job.'),(2,0,'Killed while the model was answering.'),(3,1,'The reply was lost. It asks again.'),(4,0,'Killed after the charge went out.'),(5,1,'Same key again, so it counts once.'),(6,0,'Killed after the email went out.'),(7,1,'It can\'t know, so it asks a person: "It went out."'),(8,0,'106 kills. 0 went wrong.'),(9,2,'0 of 106'),(10,2,'86 of 86'),(11,2,'8 of 106'),(12,2,'24 of 106'),(13,2,'103 of 106'),(14,3,'0 get in'),(15,3,'1,000 get in'),(16,3,'100 get in')]
+            miss=[(n,x,say[n-1][k]) for n,k,x in want if say[n-1][k]!=x]; ok('and every step says its own thing',miss or len(want),not miss)
+            on(); done(); ok('after the last one it stays',C(),C()==N-1)
+            if not touch:
+                g.evaluate("meshloopSim.go('kill')"); done(); push(400); done(); ok('a very hard push is one step too',C(),C()==2); g.wait_for_timeout(300)
+                g.mouse.move(w/2,h/2); [g.mouse.wheel(0,120) for _ in range(6)]; done(); ok('six clicks of a mouse wheel in a row: one step',C(),C()==3); g.wait_for_timeout(300); push(60,-1); done(); ok('and back',C(),C()==2); g.wait_for_timeout(300)
+                push(); g.wait_for_timeout(200); push(); a=g.evaluate('meshloopSim.moving'); done(); ok('a second push only hurries the step',C(),C()==3); g.keyboard.press('PageDown'); done(); ok('keys',C(),C()==4); g.click('#next'); done(); ok('the arrow',C(),C()==5)
+                g.evaluate("scrollTo(0,document.getElementById('part').offsetTop+30)"); g.wait_for_timeout(900); ok('a jump of the browser lands on a step',[C(),g.evaluate("Math.round(document.querySelector('#part .pin').getBoundingClientRect().top)")],C()==9)
+            else: swipe(-1); done(); ok('and back',C(),C()==N-2)
+            go('kill')
             r=g.evaluate("(()=>{const r=document.getElementById('cut').getBoundingClientRect();return [r.left,r.top+r.height/2,r.width]})()"); X=lambda k:r[0]+r[2]*(.012+(k-1)/105*.976)
             if not touch:
                 g.mouse.move(X(1),r[1]); g.mouse.down(); g.mouse.move(X(14),r[1],steps=6); g.mouse.move(X(52),r[1],steps=12); g.wait_for_timeout(200); ok('drag: it says where you are',Q('at'),Q('at').startswith('Here:') and 'Let go' in Q('why')); pic('drag'); g.mouse.up(); g.wait_for_timeout(1500); ok('let go: it dies there',Q('at'),Q('at').startswith('Killed')); g.wait_for_timeout(4000)
             g.fill('#cut','26'); g.wait_for_timeout(5600); ok('kill 26: it asks a person',Q('at')+' '+Q('why'),Q('at')=='Killed after the email went out.' and 'It went out' in Q('why')); pic('kill'); g.fill('#cut','25'); g.wait_for_timeout(5600); ok('kill 25: it never went',Q('why'),'It never went' in Q('why')); g.click('#now'); g.wait_for_timeout(1500); ok('the button kills it again',Q('at'),Q('at')=='Killed before the email went out.')
-            by(160); g.wait_for_timeout(900); ok('scrolling on, the story goes on',Q('at'),not Q('at').startswith('Killed before'))
-            seen,moved=through('part',h/5,300); miss=[x for x in('0 of 106','86 of 86','8 of 106','24 of 106','103 of 106') if x not in seen]; ok('part: every part is taken out once',miss or 'all',not miss and moved<2)
+            c0=C(); on(); done(); g.wait_for_timeout(200); ok('scrolling on, the story goes on',Q('at'),C()==c0+1 and Q('at')=='Killed while the model was answering.')
+            go('part')
             for k,v in dict(log='86 of 86',ask='8 of 106',key='24 of 106',lease='103 of 106').items(): g.click(f'[data-part={k}]'); g.wait_for_timeout(2700); ok('without '+k,Q('wrong'),Q('wrong')==v); pic('part-'+k)
             g.click('[data-part=lease]'); g.wait_for_timeout(300); ok('put back',Q('wrong'),Q('wrong')=='0 of 106')
-            seen,moved=through('cash',h/6,300); ok('cash: both ways, one after the other',len(seen),'1,000 get in' in seen); by(h*2); g.wait_for_timeout(2500); ok('and it ends with 100',Q('got'),Q('got')=='100 get in')
+            go('cash')
             g.click('[data-way=naive]'); g.wait_for_timeout(3300); ok('check, then charge',Q('got'),Q('got')=='1,000 get in'); pic('naive'); g.click('[data-way=hold]'); g.wait_for_timeout(3000); ok('hold first',Q('got'),Q('got')=='100 get in'); pic('hold')
             ok('no words over an edge',(o:=g.evaluate("()=>[...document.querySelectorAll('.txt,.end,.keys button,#now,#cash .go a')].filter(e=>{const r=e.getBoundingClientRect();return r.left<0||r.right>innerWidth+1||e.scrollWidth>e.clientWidth+2}).map(e=>e.className+e.textContent.slice(0,20))")),not o)
             hit=g.evaluate("()=>['kill','part','cash'].flatMap(i=>{const s=document.getElementById(i),t=s.querySelector('.txt').lastElementChild.getBoundingClientRect();return [...s.querySelectorAll('.box')].flatMap(e=>{const b=e.getBoundingClientRect();return b.left<t.right&&t.left<b.right&&t.bottom>b.top+1&&t.top<b.bottom?[i+' '+Math.round(t.bottom-b.top)]:[]})})"); ok('no words over a picture',hit,not hit)
