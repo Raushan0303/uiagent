@@ -1,233 +1,216 @@
-/* Three pages under the film: real runs, played again in paper (window.meshloopRuns). One scroll is one step, however hard it was: the
-   step plays at its own pace, a voice tells it, and then the page waits. A hand on the controls takes over until the next scroll. Empty .box elements say where a picture goes. */
+/* Two live simulations under the film. Nothing here is a recording: every robot and every call follows the rules of the code, and what
+   it did is counted from the books of the bank, the mailbox and the callers. One scroll is one page. */
 (() => {
-  const { TAU, clamp, mix, seg, io, out, inn, spring, rnd, C, box, ring, sv, Bit, once, print, robot, coin, log, pencil, stamper, poker, tick, torn, wanted } = window.paper;
-  const F = window.meshloopFilm, { bank, letter, keyed } = F.parts, D = window.meshloopRuns, $ = (i) => document.getElementById(i), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-  const MONO = (s) => `500 ${s}px PlexMono,ui-monospace,monospace`, SANS = (s) => `700 ${s}px Instrument,Arial,sans-serif`;
-  const wind = (c) => c * 3.2, breath = (c) => Math.sin(c * 2.4) * 1.6, blink = (c, f = "open") => c % 3.9 < .12 ? "shut" : f, put = (id, t) => { const e = $(id); if (e.was !== t) e.textContent = e.was = t; };
+  const { TAU, clamp, mix, seg, io, out, spring, rnd, C, box, ring, sv, Bit, once, print, robot, coin, poker, tick, torn, wanted } = window.paper;
+  const F = window.meshloopFilm, { bank, letter } = F.parts, $ = (i) => document.getElementById(i), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const breath = (c) => Math.sin(c * 2.4) * 1.6, blink = (c, f = "open") => c % 3.9 < .12 ? "shut" : f, any = (a, b) => a + Math.random() * (b - a);
+  const put = (id, t) => { const e = $(id); if (e.was === t) return; const pop = e.was != null && !still; e.textContent = e.was = t; if (pop && e.dataset.pop != null) e.animate([{ transform: "scale(1.35)" }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.7,.2,1)" }); };
 
-  /** a small one that stands for one run or one call */
-  const mini = (id, b, v, e) => once("sm" + id, () => new Bit([-17, -46, 34, 50], [[box(-11, -20, 22, 24, 7), b], [box(-16, -46, 32, 29, 11), b], [box(-11, -39, 23, 14, 7), v], [ring(-3.5, -32, 2.4), e], [ring(6, -32, 2.4), e]], 2.6, 1.8));
-  const ASK = () => mini("ask", C.ink, C.white, C.ink), YES = () => mini("yes", C.white, C.ink, C.white), NO = () => mini("no", "#8f2a10", "#cf3513", "#8f2a10");
-  const tag = (t, col = C.ink) => once("tg" + t + col, () => { const w = t.length * 15.5 + 44, b = new Bit([-w / 2, -28, w, 56], [[box(-w / 2, -26, w, 52, 7), col], print(t, 31, 0, 10, { col: C.white })], 6, 1.2); b.w = w; return b; });
+  const tag = (t, col = C.ink) => once("tg" + t + col, () => { const w = t.length * 15.5 + 44; return new Bit([-w / 2, -28, w, 56], [[box(-w / 2, -26, w, 52, 7), col], print(t, 31, 0, 10, { col: C.white })], 6, 1.2); });
+  const mailbox = () => once("mailbox", () => new Bit([-150, -340, 300, 352], [[box(-22, -130, 44, 142, 5), C.ink], [sv("M-138-120V-236q0-86 86-86H52q86 0 86 86V-120Z"), C.ink], [box(-92, -236, 184, 20, 8), C.white], [sv("M-34-188h68v44h-68Z"), C.white], [sv("M-32-186L0-162 32-186"), C.ink, { line: 5 }]], 10, 1));
+  const finish = () => once("finish", () => new Bit([-20, -330, 190, 340], [[box(-9, -324, 18, 334, 5), C.ink], [sv("M8-316H156V-212H8Z"), C.white], ...[0, 1, 2, 3, 4, 5].map((i) => [box(8 + i * 24.7, -316 + (i % 2) * 52, 24.7, 52, 0), C.ink])], 8, 1));
+  const slip = () => once("slip", () => new Bit([-32, -40, 64, 80], [[box(-29, -37, 58, 74, 5), C.white], [sv("M-17-20H17M-17-4H17M-17 12H4"), C.hot, { line: 6 }]], 4, .8));
+  const badge = (t, col) => once("bd" + t + col, () => new Bit([-32, -32, 64, 64], [[ring(0, 0, 30), col], print(t, 36, 0, 13, { col: C.white })], 4, 1));
+  const burst = () => once("burst", () => { const star = (r, q) => { const p = new Path2D(); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, l = r * (i % 2 ? .62 : 1) * (.86 + .26 * rnd(i, q)); p[i ? "lineTo" : "moveTo"](Math.cos(a) * l, Math.sin(a) * l); } p.closePath(); return p; }; return new Bit([-120, -120, 240, 240], [[star(108, 1), C.ink], [star(84, 1), C.white], [star(46, 2), C.hot]], 7, 1); });
 
-  /* ---- 1: kill it at any step. The way of one real run: 21 places, 106 points where it can die ---- */
-  const N = D.kills.length, STEP = 600, WAY = D.path.map(([type, a, b], i) => ({ type, a, b, i, x: i * STEP })), place = (p) => WAY.find((s) => p <= s.b) || WAY.at(-1);
-  const spot = (i) => { const s = place(i); return s.x - 200 + 200 * (i - s.a) / (s.b - s.a); }, X = (p) => { const i = clamp(Math.floor(p), 1, N), j = Math.min(N, i + 1); return mix(spot(i), spot(j), p - i); };
-  const SPOT = Array.from({ length: N }, (_, i) => spot(i + 1)), back = (x) => { let a = 0, b = N - 1; if (x <= SPOT[0]) return 1; if (x >= SPOT[b]) return N; while (b - a > 1) { const m = a + b >> 1; if (SPOT[m] <= x) a = m; else b = m; } return a + 1 + (x - SPOT[a]) / (SPOT[b] - SPOT[a]); };
-  const LONG = WAY.length * STEP, part01 = (x) => clamp((x + 400) / LONG), from01 = (f) => clamp(f * LONG - 400, SPOT[0], SPOT[N - 1]), even = (f) => .5 - Math.cos(f * Math.PI) / 2, near = (dt, rate) => dt ? 1 - Math.exp(-dt * rate) : 1;
-  const NAME = { start: "start", model: "model", lookup: "look up", charge: "charge", email: "email", approval: "approve?", refund: "refund", end: "done" };
-  const HOUSE = {
-    start: () => once("h0", () => new Bit([-20, -330, 190, 340], [[box(-9, -324, 18, 334, 5), C.ink], [sv("M8-316H150L118-264 150-212H8Z"), C.white]], 8, 1.2)),
-    end: () => once("h1", () => new Bit([-20, -330, 190, 340], [[box(-9, -324, 18, 334, 5), C.ink], [sv("M8-316H156V-212H8Z"), C.white], ...[0, 1, 2, 3, 4, 5].map((i) => [box(8 + i * 24.7, -316 + (i % 2) * 52, 24.7, 52, 0), C.ink])], 8, 1.2)),
-    model: () => once("h2", () => new Bit([-150, -340, 300, 352], [[sv("M-20-300V-336M20-300V-336"), C.ink, { line: 9 }], [box(-26, -120, 52, 90, 4), C.ink], [box(-112, -44, 224, 52, 12), C.ink], [box(-142, -304, 284, 200, 34), C.ink], [box(-112, -274, 224, 128, 26), C.white], [ring(-48, -210, 21), C.ink], [ring(48, -210, 21), C.ink]], 10, 1.2)),
-    lookup: () => once("h3", () => new Bit([-130, -350, 260, 362], [[sv("M0-140V-8"), C.ink, { line: 40 }], [ring(0, -236, 104), C.ink], [ring(0, -236, 72), C.white], [sv("M-34-262H34M-34-236H34M-34-210H8"), "#d9c3b6", { line: 12 }]], 10, 1.2)),
-    email: () => once("h4", () => new Bit([-150, -340, 300, 352], [[box(-22, -130, 44, 142, 5), C.ink], [sv("M-138-120V-236q0-86 86-86H52q86 0 86 86V-120Z"), C.ink], [box(-92, -236, 184, 20, 8), C.white], [sv("M-34-188h68v44h-68Z"), C.white], [sv("M-32-186L0-162 32-186"), C.ink, { line: 5 }]], 10, 1.2)),
-    approval: () => once("h5", () => new Bit([-150, -320, 300, 332], [[box(-14, -140, 28, 152, 4), C.ink], [box(-138, -304, 276, 176, 12), C.white], print("refund", 52, 0, -226), print("ok?", 60, 0, -160)], 9, 1.2)),
-    charge: bank, refund: bank };
-  const ROOF = { start: -380, end: -380, model: -400, lookup: -402, charge: -452, refund: -452, email: -388, approval: -372 };
-  const AT = { start: "start", model: "model", lookup: "lookup", charge: "charge", email: "email", approval: "approval", refund: "refund", end: "end" };
-  const DO = { start: "It starts from the top.", lost: "The reply was lost. It asks again.", key: "Same key again. It counts once.", ask: "It asks a person.", seen: "It is in the log. It goes on.", over: "The run was over. Nothing runs again." };
-  const past = (t) => t.replace("goes out", "went out").replace("answers", "was answering").replace("is asked", "was asked").replace(/the write of (\w+)/, "it logged $1");
+  /** what flies, pops up or falls for a moment */
+  class Things { constructor() { this.all = []; } add(long, draw, wait = 0) { this.all.push({ t: -wait, long, draw }); } run(dt) { let n = 0; for (const a of this.all) { a.t += dt; if (a.t < a.long) this.all[n++] = a; } this.all.length = n; } draw(g) { for (const a of this.all) if (a.t >= 0) a.draw(g, a.t, a.t / a.long); } }
+  /** the paper hand plays by itself until somebody else does */
+  const hand = (g, x, y, t, s) => { if (t < 0 || t > 1.5) return; const a = t < .6 ? out(t / .6) : 1 - io(seg(t, .85, 1.5)); poker().draw(g, x + (1 - a) * 900 + 14 * (1 - seg(t, .5, .62)), y + (1 - a) * 120, .1, s); };
 
-  /** what one place shows. q: the point the run has come to; ok: it is settled; f: a call on its way (0..1), n: how often it was sent */
-  function house(g, s, gy, q, ok, look, c) {
-    const x = s.x + 170, y = gy + ROOF[s.type]; HOUSE[s.type]().draw(g, x + (s.type === "start" || s.type === "end" ? -60 : 0), gy + 6);
-    const t = tag(NAME[s.type]); t.draw(g, x, y - 34); const bx = x + t.w / 2 + 22;
-    const open = !ok && q >= s.a + 1 && s.type !== "start" && s.type !== "lookup"; if (ok) tick(1.4).draw(g, bx, y - 34, 0, .95 + look * .55); else if (open) once("quest", () => new Bit([-26, -26, 52, 52], [[ring(0, 0, 24), C.hot], print("?", 40, 0, 14, { col: C.white })], 4, 1.4)).draw(g, bx, y - 34, 0, 1 + .07 * Math.sin(c * 6));
-  }
-  /** something flies from the hand into the house */
-  const fly = (g, bit, s, x, gy, f, z = .8, back) => { if (f <= 0 || f >= 1) return; const k = back ? 1 - f : f, tx = s.x + 170; bit.draw(g, mix(x + 60, tx, io(k)), gy + mix(-210, -230, k) - Math.sin(k * Math.PI) * 110, (back ? -1 : 1) * .12, z * (1 - .3 * k)); };
-  const what = (s) => s.type === "model" ? letter("?") : s.type === "email" ? letter("email") : keyed();
-
-  /** the end of the log: one line on white paper from the one who died, one on black from the one who came after */
-  function page(g, b, r, rows, more, hot) {
-    const h = 116, fit = Math.min(1, b.w / 440), line = ([n, w], y, a, z) => { g.font = MONO(25 * fit); g.fillStyle = a; g.fillText(n, b.x + 20, y); g.fillStyle = z; g.fillText(w, b.x + b.w - 20 - g.measureText(w).width, y); }, tear = (k) => { let d = ""; for (let i = 0; i <= 40; i++) d += `L${b.w - i / 40 * b.w} ${(h + (rnd(i, k) - .5) * 12).toFixed(1)}`; return d; };
-    if (more > 0) { const y = b.y + h + 2, e = spring(clamp(more * 3)); g.save(); g.translate(0, (1 - e) * 60); g.globalAlpha = clamp(more * 8); once("lg2" + (b.w | 0), () => new Bit([0, -8, b.w, 78], [[sv(`M0 70V0L${b.w} 0V70Z`), C.ink]], 8)).draw(g, b.x, y); g.globalAlpha = clamp(more * 6 - 1); line(r.a.slice(0, 3).at(-1) || ["(nothing to do)", ""], y + 43, C.white, "#ffb8a0"); g.restore(); g.globalAlpha = 1; }
-    once("lg1" + (b.w | 0), () => new Bit([0, -4, b.w, h + 12], [[sv(`M0 0H${b.w}V${h}${tear(7)}Z`), C.white]], 9)).draw(g, b.x, b.y); g.font = SANS(24); g.letterSpacing = "-.8px"; g.fillStyle = C.ink; g.fillText("log", b.x + 20, b.y + 35); g.letterSpacing = "0px";
-    const l = rows.at(-1); if (!l) return; if (hot) { g.fillStyle = C.hot; g.fillRect(b.x + 8, b.y + 53, b.w - 16, 44); } line(l, b.y + 83, hot ? C.white : C.ink, hot ? C.white : "#8a5f50");
-  }
-
-  /* the story: walk, die at 14 (the charge went out, nobody wrote down how it ended), a new one, then a death at every one of them */
-  const PLOT = [["walk", 0, .2, 9, 14], ["kill", .2, .8, 14]], LAST = .8, DEAD = [14];
-  const kill = { p: 0, end: 0, hand: null, drag: null, used: false, x: 0, far: 0, heap: 0, slip: 1, point: 0, legs: 0, loose: false,
-    /** x: where it stands, u: how far a kill has come (0..1), n: how many came before it */
-    now(dt) {
-      if (this.drag != null) return { x: from01(this.drag), u: 0, n: 1, held: 1 };
-      if (this.hand) { const x = X(this.hand.k); if (still || !dt || Math.abs(this.x - x) < 5) this.hand.t += dt; return { x, u: still ? 1 : clamp(this.hand.t / 5), n: 1 }; }
-      const p = this.p; if (p >= LAST) { this.end = (p - LAST) / (1 - LAST); return { x: mix(X(14), X(N), even(this.end)), u: 0, n: 1, all: this.end }; } this.end = 0;
-      const [k, a, b, x, y] = PLOT.find((s) => p < s[2]), f = seg(p, a, b), n = DEAD.filter((d) => k === "kill" ? d < x : d <= x).length; return k === "walk" ? { x: mix(X(x), X(y), even(f)), u: 0, n } : { x: X(x), u: Math.max(.001, f), n };
+  /* ---- 1: crash them. Every robot has one job: pay a bill, send a mail, reach the flag. Both roads get the same crash at the same place ---- */
+  const PAY = 0, MAIL = 1, LONG = 1.05, DONE = .55;   // a call takes LONG seconds; at DONE of it the other side has done it, but the robot does not know yet
+  const crash = {
+    it: null, seen: "", idle: -1.2, poke: null, fx: new Things(), roads: [], ids: 0,
+    size(V) {
+      if (this.seen === V.W + "|" + V.H) return; this.seen = V.W + "|" + V.H; const w = V.wide, n = w ? Math.round(clamp(V.W / 118, 9, 15)) : 7;
+      this.V = V; this.s = w ? .37 : .38; this.h = w ? .53 : .46; this.at = w ? [V.W * .385, V.W * .645] : [V.W * .4, V.W * .7]; this.end = V.W * (w ? .9 : .925); this.y = w ? [V.H * .575, V.H * .905] : [V.H * .575, V.H * .9];
+      this.roads = [0, 1].map((smart) => { const r = { smart, y: this.y[smart], jobs: [], paid: new Map(), mailed: new Map(), twice: 0, asked: 0 }; for (let i = 0; i < n; i++) { const j = this.job(r, i); j.st = "walk"; j.x = (i + .3 + rnd(i, 7) * .4) / n * V.W; for (const k of [PAY, MAIL]) if (j.x > this.stop(j, k)) { j.log[k] = 2; this.book(r, k).set(j.id, new Set(["first"])); } r.jobs.push(j); } return r; });
+      this.fx.all.length = 0;
     },
-    draw(g, B, dt, c, V) {
-      this.show = still ? 1 : clamp((this.show || 0) + (this.on ? 3 : -3) * dt); const S = this.now(dt), [L, T0] = B, T = { ...T0, y: T0.y + (1 - io(this.show)) * 150 }, { u, n } = S, all = S.all != null, hand = !!(S.held || this.hand);
-      // nothing jumps: the one who walks, the picture around it and the log all glide to where they should be
-      if (hand) this.loose = true; const was = this.x, gap = S.x - was; if (!this.loose || !dt || Math.abs(gap) < .5) { this.x = S.x; if (!hand) this.loose = false; } else this.x += gap * near(dt, S.held ? 11 : 9);
-      this.far += ((all ? 1 : S.held ? .62 : 0) - this.far) * near(dt, 4.5); this.heap += ((all ? 1 : 0) - this.heap) * near(dt, 7); this.slip += ((all || S.held ? 0 : 1) - this.slip) * near(dt, 8); this.point += ((all && S.all === 1 && !this.used ? 1 : 0) - this.point) * near(dt, 6);
-      const v = dt ? Math.abs(this.x - was) / dt : 0; this.legs += Math.min(v / 58, 10) * dt;
-      const x = this.x, at = u ? this.hand ? this.hand.k : back(S.x) : back(x), K = Math.round(at), r = D.kills[K - 1], here = place(K), wide = V.wide, z = (wide ? .74 : .72) * mix(1, .56, this.far), gy = V.H - (wide ? 172 : 210), px = V.W * (wide ? .44 : .36);
-      const come = seg(u, .36, .6), act = seg(u, .6, .92), dead = u > .15, cam = x, kind = r.kind, fixed = act > .7 && kind !== "seen" && kind !== "start", nx = mix(-px / z - 160, 0, out(come));
-      // the ground, and on it the places where it can die
-      torn("path", V.W + 90, 420, C.front[0], 5, 140, 2.2).draw(g, V.W / 2, gy - 18); torn("path2", V.W + 90, 420, C.front[1], 7, 120, 4.1).draw(g, V.W / 2 + Math.sin(c * .4) * 14, gy + 44);
-      g.save(); g.translate(px, gy); g.scale(z, z); g.translate(-cam, 0); const lo = cam - px / z - 420, hi = cam + (V.W - px) / z + 420;
-      for (const s of WAY) if (s.x > lo && s.x < hi) { const ok = K > s.b || K === s.b && !u && s.type !== "end" || K === N && s.type === "end" && !u || s === here && fixed || s === here && K === s.b && dead, tx = s.x + 170, look = come > 0 && come < 1 ? Math.exp(-((((x + nx) - s.x) / 130) ** 2)) : 0; house(g, s, 0, all ? 0 : at, ok, look, c);
-        // what has arrived: one coin, one letter, however often it was sent
-        const e = s.a + 3; let has = 0; if (s.type === "charge" || s.type === "refund" || s.type === "email") { const sent = u ? D.kills[K - 1].fx : at >= e; has = K > s.b || (s === here ? (sent || fixed && !(kind === "ask" && !r.fx) ? 1 : 0) : 0); }
-        const hop = s === here && kind === "key" && act > .5 ? Math.exp(-(act - .5) * 9) * Math.abs(Math.sin((act - .5) * 26)) * 40 : 0; if (has && s.type !== "email") coin(44, "1").draw(g, tx, -292 - hop * .6, 0, 1.12); if (has && s.type === "email") letter("1").draw(g, tx, -262, .06, .82); }
-      for (let i = Math.max(1, place(1).a); i <= N; i++) { const q = spot(i); if (q < lo || q > hi) continue; const on = i === K, k = D.kills[i - 1].ask; const h = on && u > .15 ? 2 : k; const bar = 1 - this.heap; if (bar > .02) once("pt" + h, () => new Bit([-6, -34, 12, 40], [[box(-5, -32, 10, 38, 3), [C.white, C.ink, "#8f1d06"][h]]], 2.6, 2)).draw(g, q, 36, 0, on && u ? 2.2 : 1, on && u ? 1.7 : 1, bar);
-        const lay = i > 14 && this.heap > .02 ? all ? clamp((x - q - 60) / 160) : 1 : 0; if (lay) YES().draw(g, q + 16, 14, -1.5, 1.4 * out(lay), undefined, this.heap); }
-      // the ones who fell before
-      const lie = (X, d, k = 1, y = 0) => robot(g, X, -8 + y, .82, { dark: d, r: -(Math.PI / 2 - .12) * k, key: null, face: "dead", arm: [1.5, .4], arm2: [.3 + 1.2 * k, .3] });
-      if (!hand) DEAD.slice(0, n).forEach((d, i) => { const q = X(d); if (q > lo && q < hi) lie(q, i % 2); });
-      const going = !u && v > 25, me = n % 2; let hx = x;
-      // a call goes out as it passes
-      if (all) ; else if (!u && here.type === "model") { fly(g, what(here), here, x, 0, seg(at, here.a + 2, here.a + 3)); fly(g, tick(1.4), here, x, 0, seg(at, here.a + 3.2, here.a + 4.6), 1.6, 1); } else if (!u && ["charge", "email", "refund"].includes(here.type)) fly(g, what(here), here, x, 0, seg(at, here.a + 2, here.a + 3));
-      if (!u) robot(g, x, 0, .82, { dark: me, key: wind(c * 2), walk: this.legs, go: going ? 1 : 0, breath: breath(c), face: all && S.all === 1 ? "glad" : blink(c), arm: all && S.all === 1 ? [2.2 + Math.sin(c * 5) * .2, .4] : undefined });
-      else {
-        const f = inn(seg(u, .15, .24)), rock = u > .24 ? Math.sin((u - .24) * 90) * .07 * Math.exp(-(u - .24) * 34) : 0; lie(x, me, f + rock);
-        const hit = u - .15; if (hit > 0 && hit < .12) { const q = hit / .12; g.globalAlpha = 1 - q; g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); for (let i = 0; i < 9; i++) { const a = -Math.PI * (i - 1) / 7, r1 = 110 + q * 120, r2 = r1 + 60; g.moveTo(x + 30 + Math.cos(a) * r1, -270 + Math.sin(a) * r1); g.lineTo(x + 30 + Math.cos(a) * r2, -270 + Math.sin(a) * r2); } g.stroke(); g.globalAlpha = 1; }
-        const tip = u < .15 ? mix(900, 0, out(seg(u, 0, .11))) + (u > .11 ? Math.sin(seg(u, .11, .15) * Math.PI) * 70 : 0) : 900 * inn(seg(u, .17, .3)); if (u < .3) poker().draw(g, x + 92 + tip, -262, .05, .92);
-        if (come > 0) { hx = x + nx; const wave = kind === "ask" && act > .05 && act < .55; if (kind === "lost") { fly(g, letter("?"), here, hx, 0, seg(act, 0, .35)); fly(g, tick(1.4), here, hx, 0, seg(act, .4, .75), 1.6, 1); } if (kind === "key") fly(g, keyed(), here, hx, 0, seg(act, .05, .5), .9);
-          robot(g, hx, 0, .82, { dark: 1 - me, key: wind(c * 2), walk: hx / 58, go: come < 1 ? 1 : 0, breath: breath(c), face: act > .8 ? "glad" : blink(c), nod: kind === "seen" && act > 0 ? Math.sin(act * 9) * .1 : 0, arm: wave ? [2.5 + Math.sin(c * 9) * .2, .3] : act > 0 && act < .3 && kind !== "seen" ? [1.4, .2] : undefined });
-          if (kind === "ask") { const cx = here.x + 196, cy = -150, hit = seg(act, .2, .52), e = spring(seg(act, .02, .2) * 1.2); if (e > 0) { once("ask" + here.type, () => new Bit([-120, -80, 240, 160], [[box(-116, -76, 232, 152, 10), C.white], print(here.type === "email" ? "Did it go?" : "Paid back?", 40, 0, -28)], 10, 1.2)).draw(g, cx, cy, -.03, e); if (hit === 1) once("ans" + r.fx, () => new Bit([-96, -36, 192, 72], [[box(-92, -32, 184, 64, 8), C.hot, { line: 7 }], print(r.fx ? "YES" : "NO", 50, 0, 18, { col: C.hot, track: .02 })], 0, 1.4)).draw(g, cx, cy + 28, -.06); const up = hit < 1 ? 700 * (1 - out(seg(hit, 0, .8))) + (hit > .8 ? Math.sin(seg(hit, .8, 1) * Math.PI) * 60 : 0) : 900 * inn(seg(act, .58, .85)); if (hit > 0 && act < .86) V.W / V.H > 1.5 ? stamper().draw(g, cx, cy + 58 - up, -.04, .8) : poker().draw(g, cx + 40 + up, cy + 30, .04, .8); } } }
+    job(r, i) { return { id: ++this.ids, i, lane: i % 3, off: any(-1, 1), v: any(.92, 1.1), dark: i % 2, st: "wait", t: any(0, 1.6), x: -70, walk: Math.random() * 2, log: [0, 0], tries: 0, wrong: 0 }; },
+    stop(j, k) { return this.at[k] - (this.V.wide ? 138 : 66) + j.off * (this.V.wide ? 44 : 22); },
+    book(r, k) { return k ? r.mailed : r.paid; },
+    /** the other side of a call: it knows a key, and drops what it has seen. A mailbox knows no keys. */
+    send(r, j, k) {
+      const book = this.book(r, k), had = book.get(j.id) || new Set(), key = k === MAIL ? "mail" + had.size : r.smart ? "first" : "try" + j.tries, x = this.at[k], y = r.y - (k ? 372 : 430) * this.h;
+      if (had.has(key)) return this.fx.add(1, (g, t) => tick(1.4).draw(g, x, y - 20 * out(clamp(t * 2)), 0, spring(t * 1.6) * (1 - seg(t, .8, 1))));   // the same key: it counts once
+      had.add(key); book.set(j.id, had); if (had.size > 1) { r.twice++; j.wrong++; const me = r.sign = {}; this.fx.add(1.3, (g, t) => me === r.sign && tag(k ? "mailed again" : "paid again", "#a92508").draw(g, x, y - 26 * out(clamp(t * 1.6)), -.05, spring(t * 1.5) * (1 - seg(t, 1.1, 1.3)) * .9)); }
+    },
+    start(r, j, k) { j.st = "act"; j.k = k; j.t = 0; j.sent = false; j.log[k] = 1; const x = j.x + 44, y = r.y - 250 * this.s, tx = this.at[k], ty = r.y - (k ? 226 : 150) * this.h, bit = k ? letter("mail") : coin(26), z = k ? .42 : 1; this.fx.add(LONG * DONE, (g, t, q) => { if (j.st === "act") bit.draw(g, mix(x, tx, io(q)), mix(y, ty, q) - Math.sin(q * Math.PI) * 46, (k ? .2 : 3) * q, z * (1 - .4 * q * q)); }); },
+    fall(r, j) {
+      if (j.st === "wait" || j.st === "down") return; const x = j.x, s = this.s, d = j.dark, y = r.y + this.lane(j); j.st = "down"; j.t = 0; j.dark = 1 - d; j.asks = false;
+      this.fx.add(1.15, (g, t) => { const f = Math.min(1, t / .34), z = s * (1 - io(seg(t, .9, 1.15))); robot(g, x - 16 * f, y - Math.sin(f * Math.PI) * 34 - 6 * f, Math.max(.001, z), { dark: d, r: -1.45 * f * f, pivot: 0, face: "dead", key: null, arm: [1.7, .3], arm2: [1.2, .2] }); });
+      if (!r.smart) { const y0 = r.y - 160 * s; this.fx.add(.75, (g, t, q) => slip().draw(g, mix(x, -50, io(q)), y0 - Math.sin(q * Math.PI) * 120, -q * 5, .8), .45); }   // no log: the job goes back to the start
+    },
+    /** what the next robot does. This is the whole difference between the two roads. */
+    next(r, j) {
+      if (!r.smart) { j.log = [0, 0]; j.tries++; j.x = -70; j.st = "wait"; j.t = any(0, 1.7); return; }
+      if (j.log[PAY] === 1) return this.start(r, j, PAY);            // cut off in a payment: the same key again
+      if (j.log[MAIL] === 1) { j.st = "ask"; j.t = 0; r.asked++; return; }   // cut off in a mail: nobody can know, so a person looks
+      j.st = "walk";
+    },
+    lane(j) { return [-13, 3, 19][j.lane]; },
+    step(dt) {
+      const V = this.V, go = V.wide ? 178 : 100; this.fx.run(dt);
+      for (const r of this.roads) for (const j of r.jobs) {
+        if (j.st === "wait") { if ((j.t -= dt) <= 0) j.st = "walk"; }
+        else if (j.st === "walk") { const x = j.x; j.x += go * j.v * dt; j.walk += go * j.v * dt / (116 * this.s); for (const k of [PAY, MAIL]) if (!j.log[k] && j.x >= this.stop(j, k)) { this.start(r, j, k); break; } if (j.x > V.W + 60) Object.assign(j, this.job(r, j.i), { dark: j.dark }); }
+        else if (j.st === "act") { j.t += dt; if (!j.sent && j.t >= LONG * DONE) { j.sent = true; this.send(r, j, j.k); } if (j.t >= LONG) { j.log[j.k] = 2; j.st = "walk"; } }
+        else if (j.st === "ask") { j.t += dt; if (j.t > 2.1) { if (r.mailed.has(j.id)) { j.log[MAIL] = 2; j.st = "walk"; } else this.start(r, j, MAIL); } }
+        else if (j.st === "down") { j.t += dt; if (j.t > (r.smart ? 1.15 : 1.2)) this.next(r, j); }
       }
-      g.restore();
-      if (this.slip > .01) { g.save(); g.translate(0, -(1 - this.slip) * (L.y + 260)); page(g, L, r, u ? r.b : D.kills[Math.max(0, Math.floor(at) - 1)].b, u ? seg(u, .5, .95) : 0, dead && r.b.length && r.b.at(-1)[0] === "tool_started"); g.restore(); }
-      // the whole way, small: a paper cell for every place, a knob for the hand
-      const M = WAY.length, sw = T.w / M, ty = T.y + T.h / 2, w = sw - Math.max(2, sw * .1), f = S.held ? this.drag : part01(x), kx = T.x + clamp(f, .012, .988) * T.w;
-      WAY.forEach((s, i) => { const k = s.type === "email" || s.type === "approval" || s.type === "refund" || s.type === "charge", d = Math.abs(f * M - i - .5), up = d < 2.5 ? Math.cos(d / 2.5 * Math.PI / 2) ** 2 * 9 : 0; once(`sl${k}${sw.toFixed(1)}`, () => new Bit([-w / 2, -18, w, 36], [[box(-w / 2, -18, w, 36, 4), k ? C.ink : C.white]], 2.5)).draw(g, T.x + (i + .5) * sw, ty - up); });
-      const bob = S.held ? 1.25 : 1 + .05 * Math.sin(c * 4); once("knob", () => new Bit([-30, -30, 60, 60], [[ring(0, 0, 29), C.ink], [ring(0, 0, 24), C.hot], [sv("M-8-7l-8 7 8 7M8-7l8 7-8 7"), C.white, { line: 5 }]], 6, 1.4)).draw(g, kx, ty, 0, bob);
-      if (this.point > .01) { const q = Math.sin(c * 2.2) * 30; poker().draw(g, kx - 34 + q * .9, ty - 20 - (1 - this.point) * 620, -Math.PI / 2 + .1, .3); }
-      if (!S.held) $("cut").value = f;
-      // one sentence
-      put("try1", S.held ? "Let go" : "Try it"); $("at").classList.toggle("less", !!(S.held || this.hand)); if (S.held) return put("at", `Kill it at the ${AT[here.type]}?`); if (all) return put("at", `${Math.max(14, K)} kills.\n0\u00a0went wrong.`);
-      if (this.hand && !dead) return put("at", `Kill it at the ${AT[place(this.hand.k).type]}.`); if (this.hand) { if (act > .02 && !this.hand.told) { this.hand.told = 1; talk(kind); } return put("at", act > .02 ? DO[kind] : `Killed ${past(r.at)}.`); } put("at", act > .3 ? "A new one goes on.\nPaid once." : dead ? "It dies while it pays." : "It is paying.");
-    } };
-
-  /* ---- 2: take one part out ---- */
-  const SAY = { log: ["Take out\nthe log.", "No log:"], lease: ["Let two\ndrive.", "Two drive:"], on: ["All four in:", "All four in:"], ask: ["Do not\nask.", "It guesses:"], key: ["Use a\nnew key.", "New key:"] }, PARTS = Object.keys(SAY), TOLD = { log: "log", lease: "lease", on: "on", ask: "guess", key: "newkey" };
-  const part = { m: "", t: 0, p: 0, hand: false,
-    pick(m) { if (m === this.m) return; this.m = m; this.t = 0; document.querySelectorAll("[data-part]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.part !== m))); },
-    scene(g, S, t, c) {
-      const m = this.m, z = Math.min(S.w / 860, S.h * .56 / 500), gy = S.y + S.h * .57; torn("shelf" + (S.w | 0), S.w, 60, C.front[0], 4, 90, 1.4).draw(g, S.x + S.w / 2, gy - 18); g.save(); g.translate(S.x + S.w / 2, gy); g.scale(z, z);
-      const L = (n, d, x = 0, r = -.02, k = .62) => { g.save(); g.translate(x, -262); g.rotate(r); g.scale(k, k); log(g, n, d); g.restore(); }, big = (id, w, txt, x, y, r, a) => { if (a > 0) once("st" + id, () => new Bit([-w / 2, -50, w, 100], [[box(-w / 2 + 2, -48, w - 4, 96, 12), C.hot], print(txt, 70, 0, 25, { col: C.white, track: 0 })], 5, 1.3)).draw(g, x, y, r, 1 + 1.1 * Math.exp(-a * 14), undefined, clamp(a * 12)); };
-      const one = { key: wind(c * 2), breath: breath(c), face: blink(c) }, down = (f, d) => robot(g, -290, -6, .9, { dark: d, r: (Math.PI / 2 - .1) * inn(f), key: null, face: "dead", arm: [.3, .2], arm2: [-.4, .2] }), dart = (bit, f, y = -230) => f > 0 && f < 1 && bit.draw(g, mix(-220, 300, io(f)), y - Math.sin(f * Math.PI) * 130, .1, 1);
-      if (m === "on") { HOUSE.email().draw(g, 300, 0, 0, 1); letter("1").draw(g, 300, -262, .05, .9); tick(1.6).draw(g, 372, -322, 0, 1.5); L(5, 5); robot(g, -290, 0, .9, { ...one, face: blink(c, "glad"), arm: [1.2, .3] }); }
-      if (m === "log") { HOUSE.email().draw(g, 300, 0); if (t > 1.1) letter("1").draw(g, 300, -262, .05, .9); L(0, 0); if (t > 1.7) { const e = spring((t - 1.7) * 1.4); once("qq", () => new Bit([-90, -130, 180, 190], [print("?", 220, 0, 50, { col: C.hot })], 0, 1.3)).draw(g, 0, -230, Math.sin(c * 2) * .06, e); } dart(letter("email"), seg(t, .3, 1.1)); if (t < 1.3) robot(g, -290, 0, .9, { ...one, arm: [t > .2 && t < .8 ? 1.5 : .3, .2] }); else down(seg(t, 1.3, 1.6)); }
-      if (m === "ask") { HOUSE.email().draw(g, 300, 0); L(4.6, 4); if (t > .8) letter("1").draw(g, 288, -256, -.06, .9); if (t > 2.3) { letter("2").draw(g, 318, -290 - 40 * Math.exp(-(t - 2.3) * 7), .12, .95); big("tw", 230, "TWICE", 300, -400, -.08, t - 2.4); } dart(letter("email"), seg(t, .15, .8)); if (t > 1.3) down(1); else if (t > 1) down(seg(t, 1, 1.25)); else robot(g, -290, 0, .9, { ...one, arm: [1.4, .2] }); if (t > 1.3) { dart(letter("email"), seg(t, 1.75, 2.3)); robot(g, mix(-620, -270, out(seg(t, 1.3, 1.7))), 0, .9, { ...one, dark: 1, walk: t * 5, go: t < 1.7 ? 1 : 0, arm: t > 1.7 && t < 2.2 ? [1.5, .2] : undefined }); } }
-      if (m === "key") { bank().draw(g, 300, 0, 0, .9); keyed().draw(g, 300, -440, -.05, .85); L(4.6, 4); const f = seg(t, .4, 1.1), b = seg(t, 1.25, 1.8), nk = once("nkey", () => new Bit([-86, -58, 172, 116], [[box(-82, -54, 164, 108, 10), C.ink], [ring(-38, 0, 25, 10), C.white], [box(-16, -7, 84, 14, 3), C.white], [box(22, 0, 12, 18, 3), C.white], [box(42, 0, 12, 26, 3), C.white], [box(60, 0, 8, 14, 3), C.white]], 8, 1.2)); nk.draw(g, mix(-190, 0, io(f)) - 110 * out(b), -230 - Math.sin(f * Math.PI) * 120 + 190 * inn(b), .1 - b * .8, spring(t * 2)); big("rf", 330, "REFUSED", 0, -262, -.14, t - 1.15); robot(g, -290, 0, .9, { ...one, dark: 1, face: t > 1.5 ? "shut" : blink(c), nod: t > 1.5 ? .16 : 0, arm: [t < 1 ? 1.4 : .2, .2] }); }
-      if (m === "lease") { const q = clamp(t - .9), sh = t > .5 && t < 1 ? Math.sin(t * 60) * 5 : 0, d = out(clamp(q * 2)) * 74; for (const k of [-1, 1]) { g.save(); g.translate(sh + k * d, d * .25); g.rotate(k * d * .0028); g.beginPath(); g.moveTo(-k * 0, -500); for (let i = 0; i <= 12; i++) g.lineTo((rnd(i, 4) - .5) * 34, -500 + i * 44); g.lineTo(k * 300, 40); g.lineTo(k * 300, -500); g.closePath(); g.clip(); L(5, 3, 0, 0, .74); g.restore(); } for (const k of [-1, 1]) robot(g, k * mix(400, 285, out(seg(t, 0, .5))) + sh, 0, .9, { ...one, flip: k > 0, dark: k > 0, arm: [1.35 + Math.sin(c * 7 + k) * .08, .2], lean: -.05 - q * .1, walk: t * 4, go: t < .5 ? 1 : 0 }); }
-      g.restore();
+      this.idle += dt; if (this.poke) { this.poke.t += dt; if (this.poke.t > .62 && !this.poke.hit) { this.poke.hit = true; this.hit(this.poke.x); } if (this.poke.t > 1.5) this.poke = null; } else if (this.idle > 2.2 && !still) { const near = mix(this.at[0], this.at[1], any(.35, .75)), j = this.roads[0].jobs.filter((a) => a.st !== "down" && a.st !== "wait").sort((a, b) => Math.abs(a.x - near) - Math.abs(b.x - near))[0]; this.idle = 0; if (j) this.poke = { x: j.x + (j.st === "walk" ? go * .62 : 0), t: 0 }; }
     },
-    draw(g, B, dt, c) {
-      if (!this.hand) { const q = clamp(this.p, 0, .9999) * 2, i = Math.floor(q); this.pick(PARTS[i]); this.t = (q - i) * 4.6; } else this.t += dt; if (still) this.t = 9;
-      const [S] = B, s = D.off[this.m] || "0".repeat(N), n = s.length, t = this.t, bad = [...s].filter((x) => x === "1").length; put("harm", t < 1.1 && this.m !== "on" ? SAY[this.m][0] : `${SAY[this.m][1]}\n${bad}\u00a0of\u00a0${n}\ngo wrong.`);
-      const Y = S.y + S.h * .655, H = S.y + S.h - Y, c0 = Math.ceil(Math.sqrt(n * S.w / H * 1.25)), cols = [0, 1, -1, 2, -2, 3].map((d) => c0 + d).find((k) => n % k === 0 || n % k > k * .45) || c0, rows = Math.ceil(n / cols), cw = S.w / cols, ch = H / rows, z = Math.min(cw / 50, ch / 52);
-      for (let i = 0; i < n; i++) { const x = S.x + (i % cols + .5) * cw, y = Y + (Math.floor(i / cols) + .92) * ch, at = .9 + rnd(i, 6) * 1.3, f = s[i] === "1" ? seg(t, at, at + .3) : 0, hop = f ? 0 : Math.max(0, Math.sin(c * 3.4 + i * .7)) * 5 * z; if (f < .5) YES().draw(g, x, y - hop, inn(f) * 1.4, z); else NO().draw(g, x - 21 * z * f, y - 14 * z * f, inn(f) * 1.5, z); }
-      this.scene(g, S, t, c);
-    } };
+    hit(x) { const w = this.V.wide ? 62 : 44; for (const r of this.roads) { this.fx.add(.42, (g, t, q) => burst().draw(g, x, r.y - 62, t * 1.5, (.35 + .75 * out(q)) * (1 - seg(q, .6, 1)))); for (const j of r.jobs) if (Math.abs(j.x - x) < w) this.fall(r, j); } },
+    press(x) { this.idle = -7; this.poke = null; this.hit(x); },
+    all() { this.idle = -9; this.poke = null; for (const r of this.roads) for (const j of r.jobs) this.fall(r, j); pull = 34; },
+    draw(g, c, V) {
+      this.size(V); const s = this.s, h = this.h;
+      for (const r of this.roads) {
+        torn("road" + r.smart, V.W + 90, V.H * .36, r.smart ? C.front[0] : C.back[1], 5, 140, 2.2 + r.smart).draw(g, V.W / 2, r.y - 34);
+        bank().draw(g, this.at[0], r.y - 14, 0, h); mailbox().draw(g, this.at[1], r.y - 14, 0, h); finish().draw(g, this.end, r.y - 14, 0, h);
+        for (let l = 0; l < 3; l++) for (const j of r.jobs) if (j.lane === l && j.st !== "wait") {
+          let y = r.y + this.lane(j), x = j.x; const o = { dark: j.dark, key: null, breath: breath(c + j.i), face: blink(c + j.i * 1.3) };
+          if (j.st === "down") { if (!r.smart) continue; slip().draw(g, x + 22, y - 150 * s, 0, .8); const q = seg(j.t, .6, 1.1); if (!q) continue; y -= (1 - q * q) * (V.wide ? 300 : 260); o.r = (1 - q) * .3; o.arm = [1.5, .4]; o.arm2 = [-1.3, .4]; }
+          else if (j.st === "walk") { o.walk = j.walk; o.go = 1; o.arm = [1.05, .5]; } else if (j.st === "act") o.arm = [1.5, .1]; else { o.arm = [2.75, .1]; o.nod = -.12; }
+          robot(g, x, y, s, o); if (j.st !== "down") slip().draw(g, x + 24, y - 142 * s, 0, .8);
+          const top = y - 372 * s - 14; if (j.st === "ask") badge("?", C.hot).draw(g, x, top - 8, 0, (1 + .08 * Math.sin(c * 7)) * spring(j.t * 2)); else if (j.wrong) badge("×" + Math.min(9, j.wrong + 1), "#a92508").draw(g, x, top, 0, .86);
+        }
+      }
+      this.fx.draw(g); if (this.poke) hand(g, this.poke.x, this.roads[0].y - 60, this.poke.t, V.wide ? .5 : .42);
+      put("w0", String(this.roads[0].twice)); put("w1", String(this.roads[1].twice)); const a = this.roads[1].asked; put("asked", a ? `, ${a} asked a person` : "");
+    },
+    reset() { this.seen = ""; this.idle = -1.2; this.poke = null; } };
 
-  /* ---- 3: a thousand calls, one dollar ---- */
-  const WHO = Array.from({ length: 1000 }, (_, i) => i).sort((a, b) => rnd(a, 9) - rnd(b, 9)), PLACE = []; WHO.forEach((k, i) => PLACE[k] = i);
-  const cash = { m: "", t: 0, p: 0, hand: false,
-    pick(m) { if (m === this.m) return; this.m = m; this.t = 0; document.querySelectorAll("[data-way]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.way === m))); },
-    draw(g, B, dt, c) {
-      if (!this.hand) { const p = this.p; this.pick(p < .52 ? "naive" : "hold"); this.t = p < .52 ? seg(p, .04, .44) * 3.4 : seg(p, .54, .92) * 3.2; } else this.t += dt; if (still) this.t = 9;
-      const [S] = B, t = this.t, naive = this.m === "naive", take = naive ? 1000 : D.limit.held, r = Math.min(S.w / 23, 40), top = r * 2 + 62, H = S.h - top - 14, want = Math.sqrt(1000 * S.w / H * 1.45), cols = [20, 25, 40, 50].reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a), rows = 1000 / cols, cw = S.w / cols, ch = H / rows, z = Math.min(cw / 33, ch / 44), full = naive ? 2.6 : 1.6, got = clamp((t - .4) / (full - .4)), spent = got * take / 100;
-      // ten coins could go; only the first one is yours
-      const cx = (i) => S.x + r + 4 + i * (S.w - 2 * r - 8) / 9, cy = S.y + r + 40; g.font = SANS(25); g.letterSpacing = "-.8px"; g.fillStyle = C.ink; g.fillText("yours", S.x + 4, S.y + 20); const over = `${Math.max(0, spent - 1).toFixed(2)} dollars over the limit`; g.fillStyle = spent > 1 ? "#8f1d06" : C.ink; g.fillText(naive ? over : `${spent.toFixed(2)} dollars held`, S.x + S.w - g.measureText(naive ? over : `${spent.toFixed(2)} dollars held`).width - 4, S.y + 22); g.letterSpacing = "0px";
-      const x0 = (cx(0) + cx(1)) / 2; g.fillStyle = C.ink; g.fillRect(x0 - 2, S.y + 32, 4, r * 2 + 20);
-      for (let i = 0; i < 10; i++) { const f = clamp(spent - i); once("slot" + (r | 0), () => new Bit([-r, -r, 2 * r, 2 * r], [[ring(0, 0, r - 2), C.pale], [ring(0, 0, r - 4), "#e98d70", { line: 3 }]], 2, 1.2)).draw(g, cx(i), cy); if (!i && (f < 1 || !naive)) coin(r, "$").draw(g, cx(i), cy, 0, 1); if (f > 0) { const b = i ? once("owed" + (r | 0), () => new Bit([-r, -r, 2 * r, 2 * r], [[ring(0, 0, r), C.hot], [ring(0, 0, r * .74), C.white, { line: 2.5 }], print("$", r * 1.12, 0, r * .4, { col: C.white })], 6, 1.3)) : naive ? once("gone" + (r | 0), () => new Bit([-r, -r, 2 * r, 2 * r], [[ring(0, 0, r), C.ink], [sv(`M${-r * .4} ${-r * .4}L${r * .4} ${r * .4}M${r * .4} ${-r * .4}L${-r * .4} ${r * .4}`), C.white, { line: 7 }]], 6, 1.3)) : null; if (b) { if (i || f === 1) b.draw(g, cx(i), cy - (1 - out(f)) * 30, 0, spring(f)); } else if (f === 1) tick(1.6).draw(g, cx(0) + r * .7, cy + r * .62, 0, r / 36); } }
-      for (let k = 0; k < 1000; k++) { const o = PLACE[k], x = S.x + (k % cols + .5) * cw, y = S.y + top + (Math.floor(k / cols) + .95) * ch, inside = o < take, on = inside && o < got * take, no = !inside && t > full + (o - take) / 900 * .7, hop = on ? Math.abs(Math.sin(c * 4 + o)) * 7 * z : no ? 0 : Math.max(0, Math.sin(c * 5 + o)) * 5 * z; (on ? YES() : no ? NO() : ASK()).draw(g, x, y - hop, 0, z); }
-      put("got", naive ? t < .5 ? "1 dollar left. 1,000 calls." : "All 1,000 get in." : "InferRoute lets 100 in.");
-    } };
+  /* ---- 2: break a model. The rules of InferRoute's circuit breaker, three times as fast: 5 failures in a row open it for 15 s; then up to
+     3 test calls; the first that is answered closes it, two that fail open it for twice as long ---- */
+  const FAST = 3, OPEN = 15 / FAST, TESTS = 3, INROW = 5;
+  const models = {
+    seen: "", fx: new Things(), calls: [], idle: -1.5, routed: true, now: 0, wait: 0, turn: 0, answered: 0, lost: 0, dial: 0, gone: 0, say: 0, poke: null,
+    size(V) {
+      if (this.seen === V.W + "|" + V.H) return; this.seen = V.W + "|" + V.H; const w = V.wide, y = V.H; this.V = V; this.k = w ? .66 : .55; this.rs = w ? .6 : .43;
+      this.floor = w ? [y * .835, y * .835] : [y * .56, y * .872]; this.me = [0, 1, 2].map((i) => ({ x: V.W * (w ? .075 + i * .085 : .2 + i * .3), y: this.floor[1] + [0, 10, 3][i], glad: 9 })); this.hub = w ? { x: V.W * .43, y: y * .835 - 158, r: 104 } : { x: V.W * .5, y: y * .642, r: 74 };
+      this.m ||= [0, 1, 2].map(() => ({ up: true, st: "closed", row: 0, tests: 0, bad: 0, times: 0, until: 0, fell: 9, hop: 9 })); this.m.forEach((m, i) => { m.x = V.W * (w ? .605 + i * .152 : .19 + i * .31); m.y = this.floor[0]; }); document.querySelectorAll("[data-model]").forEach((b, i) => { const u = F.k / F.dpr, q = 152 * this.k * u, t = 345 * this.k * u; b.style.cssText = `left:${this.m[i].x * u - q}px;top:${this.m[i].y * u - t}px;width:${2 * q}px;height:${t}px`; });
+    },
+    open(m) { m.times++; m.st = "open"; m.long = Math.min(300 / FAST, OPEN * 2 ** (m.times - 1)); m.until = this.now + m.long; m.tests = m.bad = 0; },
+    admits(m) { if (m.st === "open" && this.now >= m.until) { m.st = "half"; m.tests = m.bad = 0; } return m.st === "closed" || m.st === "half" && m.tests < TESTS; },
+    ok(m) { if (m.st === "half" || m.st === "open") m.closed = this.now; m.st = "closed"; m.row = 0; },
+    bad(m, test) { if (m.st === "half" && test) { m.tests--; if (++m.bad >= 2) this.open(m); } else if (m.st === "closed" && ++m.row >= INROW) { if (this.now - (m.closed ?? -99) > 60 / FAST) m.times = 0; this.open(m); } },
+    route(a) { const i = this.m.findIndex((m, i) => !a.tried.includes(i) && this.admits(m)); if (i < 0) return this.drop(a, this.hub.x, this.hub.y - this.hub.r); const m = this.m[i]; a.test = m.st === "half"; if (a.test) m.tests++; a.to = i; this.leg(a, "go", this.hub.x, this.hub.y - 20, m.x, m.y - 205 * this.k, .5); this.say = i; },
+    leg(a, st, x, y, tx, ty, long, high = 70) { Object.assign(a, { st, x, y, tx, ty, long, high, t: 0 }); },
+    drop(a, x, y) { a.st = "over"; this.lost++; const me = this.me[a.from]; me.sad = 0; this.fx.add(.9, (g, t) => { letter("?").draw(g, x - 90 * t, y - 200 * t + 900 * t * t, -t * 4, .5); }); },
+    step(dt) {
+      this.now += dt; this.fx.run(dt); this.gone += ((this.routed ? 0 : 1) - this.gone) * (1 - Math.exp(-dt * 9)); for (const p of this.me) { p.glad += dt; p.sad = (p.sad ?? 9) + dt; } for (const m of this.m) { m.fell += dt; m.hop += dt; }
+      if ((this.wait -= dt) <= 0) { this.wait += .34; const f = this.turn++ % 3, p = this.me[f], a = { from: f, tried: [] }, y = p.y - 250 * this.rs, x = p.x + 40; if (this.routed) this.leg(a, "in", x, y, this.hub.x, this.hub.y - 20, .5); else { a.to = 0; this.leg(a, "alone", x, y, this.m[0].x, this.m[0].y - 205 * this.k, .8, 130); } this.calls.push(a); p.sent = this.now; }
+      for (const a of this.calls) {
+        if ((a.t += dt) < a.long) continue; const m = this.m[a.to], p = this.me[a.from];
+        if (a.st === "in" || a.st === "back") this.route(a);
+        else if (a.st === "answer") { a.st = "over"; this.answered++; p.glad = 0; }
+        else if (m.up) { m.hop = 0; if (a.st === "go") this.ok(m); this.leg(a, "answer", m.x, m.y - 250 * this.k, p.x, p.y - 330 * this.rs, .75, this.V.wide ? 170 : 60); }
+        else if (a.st === "alone") this.drop(a, a.tx - 60, a.ty);
+        else { this.bad(m, a.test); a.tried.push(a.to); this.leg(a, "back", m.x - 50, m.y - 205 * this.k, this.hub.x, this.hub.y - 20, .42, 40); }
+      }
+      this.calls = this.calls.filter((a) => a.st !== "over");
+      this.idle += dt; if (this.poke) { this.poke.t += dt; if (this.poke.t > .62 && !this.poke.hit) { this.poke.hit = true; this.flip(this.poke.i); } if (this.poke.t > 1.5) this.poke = null; } else if (this.idle > (this.m[0].up ? 2 : 8.5) && !still) { this.idle = 0; this.poke = { i: 0, t: 0 }; }
+    },
+    flip(i) { const m = this.m[i]; m.up = !m.up; m.fell = 0; const b = document.querySelectorAll("[data-model]")[i]; b.setAttribute("aria-pressed", !m.up); b.setAttribute("aria-label", `${m.up ? "Break" : "Repair"} model ${"ABC"[i]}`); this.fx.add(.42, (g, t, q) => burst().draw(g, m.x, m.y - 190 * this.k, t * 1.5, (.4 + .9 * out(q)) * (1 - seg(q, .6, 1)))); },
+    press(i) { this.idle = -1e9; this.poke = null; this.flip(i); },
+    take(on) { if (on === this.routed) return; this.routed = on; this.idle = -1e9; this.poke = null; this.calls = this.calls.filter((a) => a.st === "answer"); this.answered = this.lost = 0; },
+    draw(g, c, V) {
+      this.size(V); const k = this.k, H = this.hub, G = this.gone;
+      torn("shelf", V.W + 90, V.H * .5, C.back[1], 5, 140, 2.2).draw(g, V.W / 2, this.floor[0] - 26); if (!V.wide) torn("shelf2", V.W + 90, V.H * .3, C.front[0], 5, 140, 3.2).draw(g, V.W / 2, this.floor[1] - 30);
+      this.m.forEach((m, i) => {
+        const f = m.up ? 1 - spring(m.fell * 1.4) : spring(m.fell * 1.6), hop = m.up ? Math.sin(Math.min(1, m.hop / .22) * Math.PI) * 9 : 0, idle = !this.routed && i > 0;
+        const body = (dead) => once("mh" + i + dead, () => { const col = dead ? "#b98f7f" : C.ink, eye = dead ? "#efd9cc" : C.white; return new Bit([-150, -345, 300, 357], [[sv("M-20-300V-336M20-300V-336"), col, { line: 9 }], [box(-26, -120, 52, 90, 4), col], [box(-112, -44, 224, 52, 12), col], [box(-142, -304, 284, 200, 34), col], [box(-112, -274, 224, 128, 26), eye], ...(dead ? [[sv("M-68-230l40 40m0-40l-40 40M28-230l40 40m0-40l-40 40"), "#7c4a38", { line: 11 }]] : [[ring(-48, -210, 21), C.ink], [ring(48, -210, 21), C.ink]]), print("model " + "ABC"[i], 34, 0, -8, { col: C.white })], 10, 1); });
+        g.save(); g.globalAlpha = idle ? .45 : 1; body(!m.up).draw(g, m.x, m.y + 4 * f, .13 * f, k, k * (1 + hop / 300)); g.restore();
+        if (this.routed && m.st !== "closed") {   // the breaker: it is open, and this is how long it still waits
+          const x = m.x, y = m.y - 345 * k - 48, left = m.st === "open" ? clamp((m.until - this.now) / m.long) : 0; once("lock", () => new Bit([-40, -40, 80, 80], [[ring(0, 0, 38), C.ink], [sv("M-10-13V13M10-13V13"), C.white, { line: 8 }]], 5, 1)); const test = once("test", () => new Bit([-52, -28, 104, 56], [[box(-50, -26, 100, 52, 26), C.white], print("test", 32, 0, 10)], 5, 1));
+          if (m.st === "half") test.draw(g, x, y, 0, 1 + .06 * Math.sin(c * 8)); else { once("lock").draw(g, x, y); g.save(); g.beginPath(); g.arc(x, y, 31, -Math.PI / 2, -Math.PI / 2 + TAU * left); g.strokeStyle = "#ff8f6e"; g.lineWidth = 6; g.lineCap = "round"; if (left > .01) g.stroke(); g.restore(); }
+        } });
+      if (G < .99) {   // the gateway: a dial that points where the next call goes
+        const y = H.y + G * (V.H - H.y + 260), m = this.m[this.say], a = Math.atan2(m.y - 205 * k - H.y, m.x - H.x); this.dial += (a - this.dial) * .22; once("stand", () => new Bit([-60, -10, 120, 190], [[box(-13, -8, 26, 170, 4), C.ink], [box(-54, 144, 108, 24, 8), C.ink]], 7, 1)).draw(g, H.x, y, 0, 1, V.wide ? 1 : .01);
+        once("dial" + H.r, () => new Bit([-H.r, -H.r, 2 * H.r, 2 * H.r], [[ring(0, 0, H.r), C.ink], [ring(0, 0, H.r * .84), C.white]], 10, 1)).draw(g, H.x, y); once("needle", () => new Bit([-60, -44, 130, 88], [[sv("M-52-11H14V-36L62 0 14 36V11H-52Z"), C.hot]], 4, 1)).draw(g, H.x, y, this.dial, H.r / 98); once("irtag", () => new Bit([-100, -30, 200, 60], [[box(-98, -28, 196, 56, 7), C.ink], print("InferRoute", 34, 0, 11, { col: C.white })], 6, 1.1)).draw(g, H.x, y + (V.wide ? H.r + 26 : H.r + 12), 0, V.wide ? 1 : .84);
+      }
+      this.me.forEach((p, i) => { const up = this.now - (p.sent ?? -9) < .25; robot(g, p.x, p.y, this.rs, { dark: i % 2, key: null, breath: breath(c + i), face: p.sad < .9 ? "dead" : p.glad < .5 ? "glad" : blink(c + i * 1.7), nod: p.sad < .9 ? .16 : -.05, arm: up ? [1.6, .1] : [.7, .4] }); });
+      for (const a of this.calls) { const q = clamp(a.t / a.long), e = io(q), x = mix(a.x, a.tx, e), y = mix(a.y, a.ty, e) - Math.sin(q * Math.PI) * a.high; if (a.st === "answer") tick(1.4).draw(g, x, y, 0, 1.05); else { letter("?").draw(g, x, y, (a.st === "back" ? -.5 : .14) * Math.sin(q * 3), .52); if (a.st === "back") badge("×", "#a92508").draw(g, x + 30, y - 20, 0, .6); } }
+      this.fx.draw(g); if (this.poke) hand(g, this.m[0].x + 50 * k, this.m[0].y - 190 * k, this.poke.t, V.wide ? .5 : .42);
+      put("yes", String(this.answered)); put("no", String(this.lost));
+    },
+    reset() { this.calls = []; this.answered = this.lost = 0; this.now = 0; this.idle = -1.5; this.poke = null; this.fx.all.length = 0; this.m?.forEach((m, i) => { if (!m.up) this.flip(i); Object.assign(m, { st: "closed", row: 0, times: 0, tests: 0, closed: undefined, fell: 9 }); }); this.fx.all.length = 0; } };
 
-  /* ---- the player: where you have scrolled to is where the story is ---- */
-  const slides = [["kill", kill], ["part", part], ["cash", cash]].map(([id, it]) => { const sec = $(id), cv = sec.querySelector("canvas"), tear = sec.querySelector(".tear"); return { id, it, sec, pin: sec.firstElementChild, cv, tear, g: cv.getContext("2d"), boxes: [] }; }), stage = $("stage"), head = document.querySelector(".top");
+  /* ---- the pages: each is a sheet that slides over the last one ---- */
+  let c = 2, last = 0, was = "", vh = 1, pull = 0;
+  const slides = [["crash", crash], ["models", models]].map(([id, it]) => { const sec = $(id), cv = sec.querySelector("canvas"); return { id, it, sec, cv, g: cv.getContext("2d"), pin: sec.querySelector(".pin"), words: sec.querySelector(".in"), tear: sec.querySelector(".tear") }; }), stage = $("stage"), head = document.querySelector(".top");
   function fit() {
-    const [W, H] = F.px, u = F.k / F.dpr; for (const s of slides) {
-      if (s.cv.width !== W || s.cv.height !== H) { s.cv.width = W; s.cv.height = H; } s.g.k = s.g.u = F.k; const o = s.pin.getBoundingClientRect(); s.boxes = [...s.sec.querySelectorAll(".box")].map((b) => { const r = b.getBoundingClientRect(); return { x: (r.left - o.left) / u, y: (r.top - o.top) / u, w: r.width / u, h: r.height / u }; });
-      const t = s.tear, g = t.getContext("2d"), v = F.V.W; t.width = W; t.height = Math.round(80 * F.k); g.k = g.u = F.k; g.setTransform(F.k, 0, 0, F.k, 0, 0); once(`rip${s.id}${v | 0}`, () => { let d = "M-20 46", e = ""; for (let x = -20, i = 0; x <= v + 20; x += 7, i++) { d += `L${x} ${(24 + Math.sin(x / 90 + s.id.length) * 7 + (rnd(i, 3) - .5) * 6).toFixed(1)}`; e = `L${x} ${(46 + Math.sin(x / 60) * 4 + (rnd(i, 8) - .5) * 5).toFixed(1)}` + e; } return new Bit([-20, 0, v + 40, 60], [[sv(d + e + "Z"), C.white]], 9); }).draw(g, 0, 0);
-    }
+    const [W, H] = F.px, u = F.k / F.dpr; for (const s of slides) { s.cv.width = W; s.cv.height = H; s.g.k = s.g.u = F.k; s.sec.style.setProperty("--u", u + "px");
+      const t = s.tear, g = t.getContext("2d"), v = F.V.W; t.width = W; t.height = Math.round(80 * F.k); g.k = g.u = F.k; g.setTransform(F.k, 0, 0, F.k, 0, 0); torn("sheet", v + 90, 60, C.sky[0], 7, 120, 4).draw(g, v / 2, 22); }
+    $("snd").style.setProperty("--u", u + "px");
   }
-  let c = 0, last = 0, was = "", vh = innerHeight;
-  function paint(s, dt) { const g = s.g; F.back(g, c, 0); s.it.draw(g, s.boxes, dt, c, F.V); }
-  /* ---- the steps. i: the page, p: how far its story is then, way: [seconds, p] on the way there, say: what the voice tells. The first step of a page lays its sheet on the last one, and plays on ---- */
-  const STEPS = [{ i: -1, p: 0 },
-    { i: 0, p: .398, way: [[0, 0], [1.7, .2], [3.5, .398]], say: "k1" }, { i: 0, p: .7999, way: [[0, .398], [3.4, .7999]], say: "k2" }, { i: 0, p: 1, way: [[0, .8], [5, 1]], say: "k3" },
-    { i: 1, p: .375, way: [[0, .0001], [3, .375]], say: "p1" }, { i: 1, p: .875, way: [[0, .5001], [3, .875]], say: "p2" },
-    { i: 2, p: .46, way: [[0, .03], [1, .03], [3.4, .46]], say: "c1" }, { i: 2, p: .94, way: [[0, .53], [2.8, .94]], say: "c2" }], SHEET = .95;
-  const mine = [0, 1, 2].map((i) => STEPS.filter((s) => s.i === i)), START = [0, 1, 2].map((i) => STEPS.findIndex((s) => s.i === i)); STEPS.forEach((s) => { if (s.i >= 0) s.k = mine[s.i].indexOf(s) / (mine[s.i].length - 1); });
-  const level = (s) => { if (s.i < 0) return 0; const e = slides[s.i].sec; return e.offsetTop + s.k * (e.offsetHeight - vh * (s.i < 2 ? 2 : 1)); };   // where the scrollbar stands at a step
-  let cur = 0, move = null, own = 0, idle = 0;
-  const film = () => document.body.classList.contains("film"), free = () => { kill.hand = null; kill.drag = null; part.hand = cash.hand = false; };
-  const roll = (y) => { own = y; scrollTo({ top: y, behavior: "instant" }); };
-  function rest(n) { cur = n; move = null; slides.forEach((s, i) => { const a = STEPS[n]; s.it.p = i === a.i ? a.p : i < a.i ? mine[i].at(-1).p : 0; }); dashes(); }
-  const to = (n, sheet) => { const b = STEPS[n], len = b.way.at(-1)[0]; move = { n, y0: scrollY, y1: level(b), t: 0, sheet, way: b.way, len: sheet + len, rate: 1 }; if (sheet) slides[b.i].it.p = b.way[0][1]; else talk(b.say); cur = n; dashes(); };
-  /** one step on (1) or back (-1). While one is playing, another scroll only makes it finish sooner. */
-  function step(d) {
-    if (move) { move.rate = 3; return; } const n = clamp(cur + d, 0, STEPS.length - 1), a = STEPS[cur], b = STEPS[n]; if (n === cur) return; free(); if (d > 0) return to(n, a.i === b.i ? 0 : SHEET);
-    hush(); if (a.i !== b.i) move = { n, y0: scrollY, y1: level(b), t: 0, sheet: SHEET, len: SHEET, rate: 1 }; else if (b.i) { roll(level(b)); return rest(n); } else move = { n, y0: scrollY, y1: level(b), t: 0, sheet: 0, len: .7, way: [[0, a.p], [.7, b.p]], rate: 1 }; cur = n; dashes();
-  }
-  /** straight to a step of a page */
-  function go(id, k = 0) { free(); const n = START[slides.findIndex((s) => s.id === id)] + k; if (cur !== n) to(n, SHEET); }
-  function run(dt) {
-    if (!move) return; const m = move, was = m.t; m.t = Math.min(m.len, m.t + dt * m.rate); const q = m.t - m.sheet; roll(mix(m.y0, m.y1, m.sheet ? io(clamp(m.t / m.sheet)) : m.t / m.len)); if (m.way && m.sheet && was < m.sheet && q >= 0) talk(STEPS[m.n].say);
-    if (m.way && q >= 0) { const w = m.way, j = Math.max(1, w.findIndex((k) => k[0] >= q - 1e-9)); slides[STEPS[m.n].i].it.p = mix(w[j - 1][1], w[j][1], seg(q, w[j - 1][0], w[j][0])); } if (m.t >= m.len) rest(m.n);
-  }
+  function paint(s, dt) { const g = s.g, y = slides[cur - 1] === s ? pull : 0; F.back(g, c, 0); g.save(); g.translate(0, -y); s.it.size(F.V); if (dt) s.it.step(dt); s.it.draw(g, c, F.V); g.restore(); const v = Math.abs(y) > .3 ? `translateY(${(-y * F.k / F.dpr).toFixed(1)}px)` : ""; if (s.words.style.transform !== v) s.words.style.transform = v; }
+
+  /* ---- one scroll, one page ---- */
+  const LAST = slides.length, SLIDE = .85, SAY = ["", "s1", "s2"], level = (n) => n ? slides[n - 1].sec.offsetTop : 0, film = () => document.body.classList.contains("film");
+  let cur = 0, move = null, own = 0, idle = 0, queue = 0, live = 0;
+  const tug = (d) => { pull = clamp(pull + d, -90, 90); }, roll = (y) => { own = y; scrollTo({ top: y, behavior: "instant" }); };
+  function to(n) { if (n === cur) return; const down = n > cur; move = { y0: scrollY, y1: level(n), t: 0 }; cur = n; hush(); if (n && down) { slides[n - 1].it.idle = Math.min(slides[n - 1].it.idle, -1.2); } move.say = down; marks(); }
+  /** a scroll while a page is still coming makes it come faster, and the next one follows */
+  function step(d) { tug(d * 46); if (move) queue = d; else to(clamp(cur + d, 0, LAST)); }
+  function go(id) { queue = 0; to(slides.findIndex((s) => s.id === id) + 1); }
+  function run(dt) { if (!move) return; const m = move; m.t = Math.min(SLIDE, m.t + dt * (queue ? 2.2 : 1)); roll(mix(m.y0, m.y1, io(m.t / SLIDE))); if (m.t < SLIDE) return; move = null; const d = queue; queue = 0; if (d) to(clamp(cur + d, 0, LAST)); if (!move && m.say && cur) talk(SAY[cur]); }
 
   /* ---- the voice. A browser gives no sound before the first press, so until then a button asks for it ---- */
-  const au = new Audio(), clips = {}, snd = $("snd"); let told = "", voice = true, asleep = false, fetched = false;
+  const au = new Audio(), snd = $("snd"); let told = "", voice = true, asleep = false; au.preload = "auto";
   const label = () => { snd.classList.toggle("ask", voice && asleep); snd.classList.toggle("off", !voice); snd.setAttribute("aria-label", voice && !asleep ? "Turn the voice off" : "Turn the voice on"); };
   function hush() { told = ""; au.pause(); }
-  function talk(id) {
-    au.pause(); told = id; if (!fetched) { fetched = true; ["k1", "k2", "k3", "p1", "p2", "c1", "c2", ...Object.keys(DO), ...Object.values(TOLD), "naive", "hold"].forEach((k) => fetch(`/meshloop/say/${k}.m4a`).then((r) => r.ok ? r.blob() : null).then((b) => { if (b) clips[k] = URL.createObjectURL(b); }).catch(() => {})); }
-    if (!voice || film()) return; au.src = clips[id] || `/meshloop/say/${id}.m4a`; au.play().then(() => { asleep = false; label(); }).catch((e) => { if (e.name === "NotAllowedError") { asleep = true; label(); } });
-  }
-  snd.onclick = () => { if (asleep) return talk(told || STEPS[cur].say); voice = !voice; label(); if (voice) talk(told || STEPS[cur].say); else au.pause(); };
-  for (const k of ["pointerup", "touchend", "keydown"]) addEventListener(k, (e) => { if (asleep && voice && told && !e.target.closest?.("#snd,button,a")) talk(told); }, { passive: true });
+  function talk(id) { au.pause(); told = id; if (!voice || film()) return; au.src = `/meshloop/say/${id}.m4a`; au.play().then(() => { asleep = false; label(); }).catch((e) => { if (e.name === "NotAllowedError") { asleep = true; label(); } }); }
+  snd.onclick = () => { if (asleep) return talk(told || SAY[cur]); voice = !voice; label(); if (voice) talk(SAY[cur]); else au.pause(); };
+  for (const k of ["pointerup", "touchend", "keydown"]) addEventListener(k, (e) => { if (asleep && voice && told && !e.target.closest?.("#snd")) talk(told); }, { passive: true });
   document.addEventListener("visibilitychange", () => { if (document.hidden) au.pause(); });
 
-  // the light dashes at the side: how many steps this page has, and where you are
-  const side = $("steps"); let drawn = "";
-  function dashes() { const i = STEPS[cur].i, k = i < 0 ? 0 : cur - START[i], key = i + "|" + k; document.body.classList.toggle("inside", i >= 0); if (key === drawn || i < 0) return; if (drawn.split("|")[0] !== String(i)) side.replaceChildren(...mine[i].map(() => document.createElement("i"))); drawn = key; [...side.children].forEach((e, j) => e.className = j <= k ? "on" : ""); $("next").classList.toggle("last", cur === STEPS.length - 1); }
+  const side = $("steps"); side.replaceChildren(...slides.map(() => document.createElement("i")));
+  function marks() { document.body.classList.toggle("inside", cur > 0); [...side.children].forEach((e, j) => e.className = j < cur ? "on" : ""); $("next").classList.toggle("last", cur === LAST); }
 
   function frame(n) {
-    requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (document.hidden || film()) { if (!au.paused) hush(); if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } c += still ? 0 : dt;
-    const key = F.px + "|" + F.k; if (key !== was) { was = key; fit(); vh = slides[0].pin.offsetHeight; if (!still && !move) roll(level(STEPS[cur])); } vh = slides[0].pin.offsetHeight; if (!still) run(dt); const top = slides.map((s) => s.sec.getBoundingClientRect().top);
-    // the scrollbar itself, or a jump of the browser: take the nearest step
-    if (!still && !move) { if (Math.abs(scrollY - own) > 2) { idle = own === scrollY ? idle : n; own = scrollY; } else if (idle && n - idle > 160) { idle = 0; let b = 0; STEPS.forEach((s, i) => { if (Math.abs(level(s) - scrollY) < Math.abs(level(STEPS[b]) - scrollY)) b = i; }); roll(level(STEPS[b])); if (b !== cur) { free(); rest(b); } } }
-    if (!still) { const f = clamp(1 - top[0] / vh), v = f > 0 && f < 1 ? `translateY(${(-f * vh * .09).toFixed(1)}px)` : ""; if (stage.style.transform !== v) stage.style.transform = head.style.transform = v; }
-    slides.forEach((s, i) => {
-      const next = i < 2 ? top[i + 1] : 1e9, f = i < 2 && !still ? clamp(1 - next / vh) : 0, v = f > 0 && f < 1 ? `translateY(${(-f * 9).toFixed(2)}%)` : ""; if (s.pin.style.transform !== v) s.pin.style.transform = v; if (still) s.it.p = 1; const a = STEPS[cur], on = still || !!s.it.hand || s.it.drag != null || a.i === i && a === mine[i].at(-1) && (!move || move.t > move.len - .5); if (s.it.on !== on) { s.it.on = on; s.sec.classList.toggle('try', on); }
-      if (top[i] >= vh - 1 || i < 2 && next < vh * .5 || top[i] + s.sec.offsetHeight < 2) return; paint(s, dt);
-    });
+    requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (document.hidden || film()) { if (!au.paused) hush(); if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } live = Math.max(0, live - dt); c += still && !live ? 0 : dt; pull *= Math.exp(-dt * 7.5); document.body.classList.toggle("rest", !move);
+    const key = F.px + "|" + F.k; if (key !== was) { was = key; fit(); if (!still && !move) roll(level(cur)); } vh = slides[0].pin.offsetHeight; if (!still) run(dt); const top = slides.map((s) => s.sec.getBoundingClientRect().top);
+    // the scrollbar itself, or a jump of the browser: take the nearest page
+    if (!still && !move) { if (Math.abs(scrollY - own) > 2) { idle = own === scrollY ? idle : n; own = scrollY; } else if (idle && n - idle > 160) { idle = 0; let b = 0; for (let i = 0; i <= LAST; i++) if (Math.abs(level(i) - scrollY) < Math.abs(level(b) - scrollY)) b = i; roll(level(b)); if (b !== cur) { cur = b; marks(); } } }
+    if (!still) { const f = clamp(1 - top[0] / vh), v = f > 0 && f < 1 ? `translateY(${(-f * vh * .09).toFixed(1)}px)` : cur ? "" : Math.abs(pull) > .3 ? `translateY(${(-pull * .6).toFixed(1)}px)` : ""; if (stage.style.transform !== v) stage.style.transform = head.style.transform = v; }
+    slides.forEach((s, i) => { const next = i < LAST - 1 ? top[i + 1] : 1e9, f = !still && next < 1e9 ? clamp(1 - next / vh) : 0, v = f > 0 && f < 1 ? `translateY(${(-f * 9).toFixed(2)}%)` : ""; if (s.pin.style.transform !== v) s.pin.style.transform = v; if (top[i] >= vh - 1 || next < 1 || top[i] + s.sec.offsetHeight < 2) return; paint(s, still && !live ? 0 : dt); });
   }
 
-  /* one gesture is one step. A trackpad goes on sending for a second after the fingers have left: only a pause or a new push counts as another one */
-  let heard = 0, force = 0, used = false, sum = 0, since = 0;
+  /* one gesture is one page. A trackpad goes on sending for a second after the fingers have left, ever weaker: another gesture is a pause,
+     or a pull that has died away and grows again */
+  let heard = 0, low = 0, peak = 0, grows = 0, used = false, sum = 0, since = -1e4, way = 0;
   addEventListener("wheel", (e) => {
-    if (still || film() || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); const n = performance.now(), d = Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1);
-    if (n - heard > 170 || n - since > 500 && d > force * 1.7 + 14) { used = false; sum = 0; force = 0; } heard = n; force = Math.max(d, force * .94); sum += Math.sign(e.deltaY) * d; if (!used && Math.abs(sum) > 5) { used = true; since = n; step(Math.sign(sum)); }
+    if (still || film() || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); const n = performance.now(), d = Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1), to = Math.sign(e.deltaY); if (!d) return;
+    grows = low < peak * .6 && d > low * 1.6 + 2 ? grows + 1 : 0; const t = n - since, again = to !== way && d > 3 || t > 420 && (n - heard > 150 || grows > 1);
+    if (again) { used = false; sum = 0; peak = low = d; grows = 0; } heard = n; way = to; if (d > peak && !grows) peak = low = d; else if (!grows) low = Math.min(low, d); sum += to * d; tug(to * Math.min(d, 60) * .16);
+    if (!used && Math.abs(sum) > 4) { used = true; since = n; step(to); }
   }, { passive: false });
-  let finger = null; addEventListener("touchstart", (e) => { finger = e.touches.length === 1 && e.target !== $("cut") ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
-  addEventListener("touchmove", (e) => { if (still || film() || e.touches.length > 1) return; if (e.target !== $("cut") && e.cancelable) e.preventDefault(); if (!finger) return; const y = finger.y - e.touches[0].clientY, x = finger.x - e.touches[0].clientX; if (Math.abs(y) > 26 && Math.abs(y) > Math.abs(x)) { finger = null; step(Math.sign(y)); } }, { passive: false });
-  addEventListener("keydown", (e) => { if (still || film() || e.altKey || e.ctrlKey || e.metaKey || e.target === $("cut")) return; const k = e.key, b = e.target.closest?.("button,a"), d = k === "ArrowDown" || k === "PageDown" || k === " " && !e.shiftKey && !b ? 1 : k === "ArrowUp" || k === "PageUp" || k === " " && !b ? -1 : 0; if (d) { e.preventDefault(); if (!e.repeat) step(d); } });
-  $("next").onclick = () => step(1); if (!still) document.documentElement.classList.add("step");
-  /* cut the paper of these pages as the page opens, before anybody comes to them */
+  let finger = null, tap = null; addEventListener("touchstart", (e) => { const p = e.touches[0]; finger = e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null; tap = finger; }, { passive: true });
+  addEventListener("touchmove", (e) => { if (still || film() || e.touches.length > 1) return; if (e.cancelable) e.preventDefault(); if (!finger) return; const y = finger.y - e.touches[0].clientY, x = finger.x - e.touches[0].clientX; if (Math.hypot(x, y) > 12) tap = null; if (Math.abs(y) > Math.abs(x)) pull = clamp(y * 1.5, -60, 60); if (Math.abs(y) > 26 && Math.abs(y) > Math.abs(x)) { finger = null; step(Math.sign(y)); } }, { passive: false });
+  addEventListener("keydown", (e) => { if (still || film() || e.altKey || e.ctrlKey || e.metaKey) return; const k = e.key, b = e.target.closest?.("button,a"), d = k === "ArrowDown" || k === "PageDown" || k === " " && !e.shiftKey && !b ? 1 : k === "ArrowUp" || k === "PageUp" || k === " " && !b ? -1 : 0; if (d) { e.preventDefault(); if (!e.repeat) step(d); } });
+  $("next").onclick = () => step(1); if (!still) document.documentElement.classList.add("step"); document.querySelector(".down").onclick = (e) => { e.preventDefault(); still ? $("crash").scrollIntoView() : step(1); };
+
+  /* ---- the hands of the visitor ---- */
+  const field = $("crash"), at = (e) => e.clientX * F.dpr / F.k, on = (e) => !e.target.closest("button,a"); let drawn = null;
+  field.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" || e.button || !on(e)) return; live = 8; crash.press(drawn = at(e)); });
+  field.addEventListener("pointermove", (e) => { if (drawn == null || e.pointerType === "touch") return; const x = at(e); if (Math.abs(x - drawn) > 70) crash.press(drawn = x); }); addEventListener("pointerup", () => drawn = null);
+  field.addEventListener("touchend", (e) => { if (tap && on(e)) { live = 8; crash.press(tap.x * F.dpr / F.k); } tap = null; }, { passive: true });
+  $("all").onclick = () => { live = 8; crash.all(); if (told !== "all") talk("all"); }; document.querySelectorAll("[data-model]").forEach((b, i) => b.onclick = () => { live = 8; models.press(i); });
+  document.querySelectorAll("[data-way]").forEach((b) => b.onclick = () => { live = 8; if (b.dataset.way === "off" && models.routed) talk("off"); else hush(); models.take(b.dataset.way === "on"); document.querySelectorAll("[data-way]").forEach((a) => a.setAttribute("aria-pressed", a === b)); });
+
+  /* cut the paper of these pages as the page opens, before anybody comes to them: play them once, unseen */
   function ahead() {
-    if (!F.k) return setTimeout(ahead, 300); fit(); const pile = [], see = (s) => { for (const b of wanted(() => { F.back(s.g, 0, 0); s.it.draw(s.g, s.boxes, 0, 1, F.V); })) if (!pile.includes(b)) pile.push(b); };
-    for (const s of slides) { const p = s.it.p, hand = s.it.hand; s.it.hand = null; for (let q = 0; q < 1.001; q += .02) { s.it.p = Math.min(q, .9999); see(s); } if (s.it === kill) { for (const k of [6, 14, 25, 26, 96, 94, 106]) for (const t of [2.3, 3.6, 4.1, 4.7]) { kill.hand = { k, t }; see(s); } kill.end = 1; kill.hand = null; kill.p = 1; see(s); kill.end = 0; } if (s.it === part) for (const m of PARTS) { part.hand = true; part.m = ''; part.pick(m); for (const t of [.6, 1.5, 2, 3]) { part.t = t; see(s); } } s.it.p = p; s.it.hand = hand; }
-    for (const f of [ASK, YES, NO]) pile.push(f()); for (const b of pile) b.bake(F.k);
+    if (!F.k) return setTimeout(ahead, 300); fit(); const pile = [], see = (s) => { for (const b of wanted(() => { F.back(s.g, 0, 0); s.it.draw(s.g, 1, F.V); })) if (!pile.includes(b)) pile.push(b); };
+    crash.size(F.V); for (let i = 0; i < 300; i++) { if (i % 40 === 20) crash.all(); crash.step(.05); if (!(i % 3)) see(slides[0]); } for (const n of [2, 3, 4, 5, 6, 7, 8, 9]) pile.push(badge("×" + n, "#a92508")); pile.push(poker(), tag("mailed again", "#a92508"), tag("paid again", "#a92508"), tick(1.4));
+    models.size(F.V); models.flip(0); models.flip(1); models.flip(2); for (let i = 0; i < 300; i++) { if (i === 160) models.flip(0); models.step(.05); if (!(i % 3)) see(slides[1]); }
+    for (const b of pile) b.bake(F.k); crash.reset(); models.reset(); pull = 0; for (const i of ["w0", "w1", "asked", "yes", "no"]) $(i).was = null;
   }
   setTimeout(ahead, 60);
-  const hold = (it, v) => { it.hand = v; };
-  const cut = $("cut"), die = (k) => { hush(); kill.drag = null; kill.used = true; hold(kill, { k: clamp(Math.round(k), 1, N), t: 0 }); };
-  cut.oninput = () => { if (kill.drag == null) hush(); kill.hand = null; kill.drag = +cut.value; cut.setAttribute("aria-valuetext", D.kills[Math.round(back(from01(kill.drag))) - 1].at); }; cut.onchange = () => die(back(from01(+cut.value))); $("now").onclick = () => die(kill.hand ? kill.hand.k : back(kill.x));
-  document.querySelectorAll("[data-part]").forEach((b) => b.onclick = () => { const m = part.m === b.dataset.part && b.getAttribute("aria-pressed") === "false" ? "on" : b.dataset.part; hold(part, true); part.pick(m); part.t = 0; talk(TOLD[m]); });
-  document.querySelectorAll("[data-way]").forEach((b) => b.onclick = () => { hold(cash, true); cash.pick(b.dataset.way); cash.t = 0; talk(b.dataset.way); });
-  document.querySelector(".down").onclick = (e) => { e.preventDefault(); still ? $("kill").scrollIntoView() : step(1); };
-  part.pick("on"); cash.pick("naive"); addEventListener("resize", () => was = ""); document.fonts?.ready.then(() => was = ""); document.fonts?.load(MONO(20)); if (still) kill.hand = { k: 14, t: 9 };
-  requestAnimationFrame((n) => { last = n; frame(n); });
-  /** for the tests: a page as it is at p of its story, or after a hand chose something, some seconds ago */
-  window.meshloopSim = { slides, kill, value: (k) => part01(X(k)), part, cash, STEPS, go, get cur() { return cur; }, get moving() { return !!move; }, get voice() { return { told, asleep, on: voice, plays: !au.paused && au.currentTime > 0 }; }, at(id, p, choice, t = 9) { fit(); const s = slides.find((x) => x.id === id), it = s.it; it.p = p; it.hand = null; if (choice != null) { if (it === kill) it.hand = { k: choice, t }; else { it.hand = true; it.pick(choice); it.t = t; } } if (it === kill) it.end = 0; c = 2 + p * 9; paint(s, 0); } };
+  addEventListener("resize", () => was = ""); document.fonts?.ready.then(() => was = ""); requestAnimationFrame((n) => { last = n; frame(n); });
+  /** for the tests */
+  window.meshloopSim = { slides, crash, models, go, LAST, get cur() { return cur; }, get moving() { return !!move; }, get pull() { return pull; }, get voice() { return { told, asleep, on: voice, plays: !au.paused && au.currentTime > 0 }; } };
 })();

@@ -176,7 +176,7 @@
   function close() { if (!film) return; go(false); film = false; body.classList.remove("film", "dark", "over", "idle"); shown = -1; size(); $("wheel").focus({ preventScroll: true }); }
   function seek(x) { t = clamp(x, 0, TIMES.total); if (run) sound(true); show(); }
   document.querySelectorAll("[data-play]").forEach((b) => b.addEventListener("click", open));
-  $("pp").onclick = () => go(!run); $("again").onclick = () => { t = 0; go(true); }; $("x").onclick = close; $("try").onclick = () => { close(); still ? $("kill").scrollIntoView() : window.meshloopSim.go("kill", 2); };
+  $("pp").onclick = () => go(!run); $("again").onclick = () => { t = 0; go(true); }; $("x").onclick = close; $("try").onclick = () => { close(); still ? $("crash").scrollIntoView() : window.meshloopSim.go("crash"); };
   const bar = $("bar"), dash = S.slice(1).map((x) => { const e = document.createElement("i"); $("dashes").prepend(e); return e; }).reverse();
   bar.max = TIMES.total; bar.oninput = () => seek(+bar.value); cv.addEventListener("click", () => { if (film) go(!run); });
   for (const e of ["pointermove", "pointerdown"]) stage.addEventListener(e, () => film && show());
