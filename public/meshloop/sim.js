@@ -1,5 +1,5 @@
 /* Three pages under the film: real runs, played again in paper (window.meshloopRuns). One scroll is one step, however hard it was: the
-   step plays at its own pace, and then the page waits. A hand on the controls takes over until the next scroll. Empty .box elements say where a picture goes. */
+   step plays at its own pace, a voice tells it, and then the page waits. A hand on the controls takes over until the next scroll. Empty .box elements say where a picture goes. */
 (() => {
   const { TAU, clamp, mix, seg, io, out, inn, spring, rnd, C, box, ring, sv, Bit, once, print, robot, coin, log, pencil, stamper, poker, tick, torn, wanted } = window.paper;
   const F = window.meshloopFilm, { bank, letter, keyed } = F.parts, D = window.meshloopRuns, $ = (i) => document.getElementById(i), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -24,8 +24,7 @@
     approval: () => once("h5", () => new Bit([-150, -320, 300, 332], [[box(-14, -140, 28, 152, 4), C.ink], [box(-138, -304, 276, 176, 12), C.white], print("refund", 52, 0, -226), print("ok?", 60, 0, -160)], 9, 1.2)),
     charge: bank, refund: bank };
   const ROOF = { start: -380, end: -380, model: -400, lookup: -402, charge: -452, refund: -452, email: -388, approval: -372 };
-  const DO = { start: "It starts from the top.", lost: "The reply was lost. It asks again.", key: "Same key again, so it counts once.", seen: "It is in the log. It goes on.", over: "The run was over. Nothing runs again." };
-  const did = (r) => r.kind === "ask" ? `It can't know, so it asks a person: "${r.fx ? "It\u00a0went\u00a0out." : "It\u00a0never\u00a0went."}"` : DO[r.kind];
+  const DO = { start: "It starts from the top.", lost: "The reply was lost. It asks again.", key: "Same key again. It counts once.", ask: "It asks a person.", seen: "It is in the log. It goes on.", over: "The run was over. Nothing runs again." };
   const past = (t) => t.replace("goes out", "went out").replace("answers", "was answering").replace("is asked", "was asked").replace(/the write of (\w+)/, "it logged $1");
 
   /** what one place shows. q: the point the run has come to; ok: it is settled; f: a call on its way (0..1), n: how often it was sent */
@@ -38,26 +37,25 @@
   const fly = (g, bit, s, x, gy, f, z = .8, back) => { if (f <= 0 || f >= 1) return; const k = back ? 1 - f : f, tx = s.x + 170; bit.draw(g, mix(x + 60, tx, io(k)), gy + mix(-210, -230, k) - Math.sin(k * Math.PI) * 110, (back ? -1 : 1) * .12, z * (1 - .3 * k)); };
   const what = (s) => s.type === "model" ? letter("?") : s.type === "email" ? letter("email") : keyed();
 
-  /** the log as it stands: white paper from the one who died, black paper from the one who came after */
+  /** the end of the log: one line on white paper from the one who died, one on black from the one who came after */
   function page(g, b, r, rows, more, hot) {
-    const s = 21, gap = 34, h1 = 58 + 3 * gap, tear = (y, k) => { let d = ""; for (let i = 0; i <= 40; i++) d += `L${b.w - i / 40 * b.w} ${(y + (rnd(i, k) - .5) * 12).toFixed(1)}`; return d; };
-    if (more > 0) { const y = b.y + h1 + 3, e = spring(clamp(more * 3)), h = 18 + 3 * gap; g.save(); g.translate(0, (1 - e) * 60); g.globalAlpha = clamp(more * 8); once("lg2" + (b.w | 0), () => new Bit([0, -8, b.w, h + 8], [[sv(`M0 ${h}V0L${b.w} 0V${h}Z`), C.ink]], 8)).draw(g, b.x, y);
-      g.font = MONO(s); (r.a.length ? r.a : [["(nothing to do)", ""]]).slice(0, 3).forEach(([n, w], i) => { g.globalAlpha = clamp(more * 6 - .6 - i * 1.1); g.fillStyle = C.white; g.fillText(n, b.x + 22, y + 36 + i * gap); g.fillStyle = "#ffb8a0"; g.fillText(w, b.x + b.w - 22 - g.measureText(w).width, y + 36 + i * gap); }); g.restore(); g.globalAlpha = 1; }
-    once("lg1" + (b.w | 0), () => new Bit([0, -4, b.w, h1 + 12], [[sv(`M0 0H${b.w}V${h1}${tear(h1, 7)}Z`), C.white]], 9)).draw(g, b.x, b.y); g.font = SANS(25); g.letterSpacing = "-.8px"; g.fillStyle = C.ink; g.fillText("the log", b.x + 22, b.y + 34); g.letterSpacing = "0px"; g.fillRect(b.x + 22, b.y + 45, b.w - 44, 3);
-    g.font = MONO(s); const l = rows.slice(-3); l.forEach(([n, w], i) => { const y = b.y + 76 + i * gap, on = hot && i === l.length - 1; if (on) { g.fillStyle = C.hot; g.fillRect(b.x + 10, y - 24, b.w - 20, 33); } g.fillStyle = on ? C.white : C.ink; g.fillText(n, b.x + 22, y); g.fillStyle = on ? C.white : "#8a5f50"; g.fillText(w, b.x + b.w - 22 - g.measureText(w).width, y); });
+    const h = 116, fit = Math.min(1, b.w / 440), line = ([n, w], y, a, z) => { g.font = MONO(25 * fit); g.fillStyle = a; g.fillText(n, b.x + 20, y); g.fillStyle = z; g.fillText(w, b.x + b.w - 20 - g.measureText(w).width, y); }, tear = (k) => { let d = ""; for (let i = 0; i <= 40; i++) d += `L${b.w - i / 40 * b.w} ${(h + (rnd(i, k) - .5) * 12).toFixed(1)}`; return d; };
+    if (more > 0) { const y = b.y + h + 2, e = spring(clamp(more * 3)); g.save(); g.translate(0, (1 - e) * 60); g.globalAlpha = clamp(more * 8); once("lg2" + (b.w | 0), () => new Bit([0, -8, b.w, 78], [[sv(`M0 70V0L${b.w} 0V70Z`), C.ink]], 8)).draw(g, b.x, y); g.globalAlpha = clamp(more * 6 - 1); line(r.a.slice(0, 3).at(-1) || ["(nothing to do)", ""], y + 43, C.white, "#ffb8a0"); g.restore(); g.globalAlpha = 1; }
+    once("lg1" + (b.w | 0), () => new Bit([0, -4, b.w, h + 12], [[sv(`M0 0H${b.w}V${h}${tear(7)}Z`), C.white]], 9)).draw(g, b.x, b.y); g.font = SANS(24); g.letterSpacing = "-.8px"; g.fillStyle = C.ink; g.fillText("log", b.x + 20, b.y + 35); g.letterSpacing = "0px";
+    const l = rows.at(-1); if (!l) return; if (hot) { g.fillStyle = C.hot; g.fillRect(b.x + 8, b.y + 53, b.w - 16, 44); } line(l, b.y + 83, hot ? C.white : C.ink, hot ? C.white : "#8a5f50");
   }
 
-  /* the story: walk, die at 6 (the model answers), at 14 (the charge went out), at 26 (the email went out), then at every one */
-  const PLOT = [["walk", 0, .08, 1, 6], ["kill", .08, .27, 6], ["walk", .27, .35, 6, 14], ["kill", .35, .55, 14], ["walk", .55, .63, 14, 26], ["kill", .63, .83, 26]], LAST = .83, DEAD = [6, 14, 26];
+  /* the story: walk, die at 14 (the charge went out, nobody wrote down how it ended), a new one, then a death at every one of them */
+  const PLOT = [["walk", 0, .2, 9, 14], ["kill", .2, .8, 14]], LAST = .8, DEAD = [14];
   const kill = { p: 0, end: 0, hand: null, drag: 0, used: false,
     /** at: where it stands, u: how far a kill has come (0..1), n: how many came before it */
     now(dt) {
-      if (this.drag) return { at: this.drag, u: 0, n: 0, held: 1 }; if (this.hand) { this.hand.t += dt; return { at: this.hand.k, u: still ? 1 : clamp(this.hand.t / 6.4), n: 0 }; }
-      const p = this.p; if (p >= LAST) { this.end = (p - LAST) / (1 - LAST); return { at: mix(26, N, io(this.end)), u: 0, n: 3, all: this.end }; } this.end = 0;
+      if (this.drag) return { at: this.drag, u: 0, n: 0, held: 1 }; if (this.hand) { this.hand.t += dt; return { at: this.hand.k, u: still ? 1 : clamp(this.hand.t / 5), n: 0 }; }
+      const p = this.p; if (p >= LAST) { this.end = (p - LAST) / (1 - LAST); return { at: mix(14, N, io(this.end)), u: 0, n: 1, all: this.end }; } this.end = 0;
       const [k, a, b, x, y] = PLOT.find((s) => p < s[2]), f = seg(p, a, b), n = DEAD.filter((d) => k === "kill" ? d < x : d <= x).length; return k === "walk" ? { at: mix(x, y, f), u: 0, n } : { at: x, u: Math.max(.001, f), n };
     },
     draw(g, B, dt, c, V) {
-      const S = this.now(dt), [L, T] = B, { at, u, n } = S, K = Math.round(at), r = D.kills[K - 1], here = place(K), wide = V.wide, all = S.all != null, far = all ? io(clamp(S.all * 6)) : 0, z = (wide ? .74 : .72) * mix(1, .64, far), gy = V.H - (wide ? 172 : 210), px = V.W * (wide ? .44 : .36);
+      this.show = still ? 1 : clamp((this.show || 0) + (this.on ? 3 : -3) * dt); const S = this.now(dt), [L, T0] = B, T = { ...T0, y: T0.y + (1 - io(this.show)) * 150 }, { at, u, n } = S, K = Math.round(at), r = D.kills[K - 1], here = place(K), wide = V.wide, all = S.all != null, far = all ? io(clamp(S.all * 6)) : 0, z = (wide ? .74 : .72) * mix(1, .64, far), gy = V.H - (wide ? 172 : 210), px = V.W * (wide ? .44 : .36);
       const come = seg(u, .36, .6), act = seg(u, .6, .92), dead = u > .15, x = X(at), cam = x, sx = (X) => px + (X - cam) * z, kind = r.kind, fixed = act > .7 && kind !== "seen" && kind !== "start", nx = mix(-px / z - 160, 0, out(come));
       // the ground, and on it the places where it can die
       torn("path", V.W + 90, 420, C.front[0], 5, 140, 2.2).draw(g, V.W / 2, gy - 18); torn("path2", V.W + 90, 420, C.front[1], 7, 120, 4.1).draw(g, V.W / 2 + Math.sin(c * .4) * 14, gy + 44);
@@ -66,7 +64,7 @@
         // what has arrived: one coin, one letter, however often it was sent
         const e = s.a + 3; let has = 0; if (s.type === "charge" || s.type === "refund" || s.type === "email") { const sent = u ? D.kills[K - 1].fx : at >= e; has = K > s.b || (s === here ? (sent || fixed && !(kind === "ask" && !r.fx) ? 1 : 0) : 0); }
         const hop = s === here && kind === "key" && act > .5 ? Math.exp(-(act - .5) * 9) * Math.abs(Math.sin((act - .5) * 26)) * 40 : 0; if (has && s.type !== "email") coin(44, "1").draw(g, tx, -292 - hop * .6, 0, 1.12); if (has && s.type === "email") letter("1").draw(g, tx, -262, .06, .82); }
-      for (let i = Math.max(1, place(1).a); i <= N; i++) { const q = spot(i); if (q < lo || q > hi) continue; const on = i === K, k = D.kills[i - 1].ask; const h = on && u > .15 ? 2 : k; once("pt" + h, () => new Bit([-6, -34, 12, 40], [[box(-5, -32, 10, 38, 3), [C.white, C.ink, "#8f1d06"][h]]], 2.6, 2)).draw(g, q, 36, 0, on ? 2.2 : 1, on ? 1.7 : 1); if (all && i <= at && i > 26) (i % 2 ? YES() : ASK()).draw(g, q - 14, 12 - (i % 3) * 22, -1.45, 2.1); }
+      for (let i = Math.max(1, place(1).a); i <= N; i++) { const q = spot(i); if (q < lo || q > hi) continue; const on = i === K, k = D.kills[i - 1].ask; const h = on && u > .15 ? 2 : k; once("pt" + h, () => new Bit([-6, -34, 12, 40], [[box(-5, -32, 10, 38, 3), [C.white, C.ink, "#8f1d06"][h]]], 2.6, 2)).draw(g, q, 36, 0, on ? 2.2 : 1, on ? 1.7 : 1); if (all && i <= at && i > 14) (i % 2 ? YES() : ASK()).draw(g, q - 14, 12 - (i % 3) * 22, -1.45, 2.1); }
       // the ones who fell before
       const lie = (X, d, k = 1, y = 0) => robot(g, X, -8 + y, .82, { dark: d, r: -(Math.PI / 2 - .12) * k, key: null, face: "dead", arm: [1.5, .4], arm2: [.3 + 1.2 * k, .3] });
       if (!this.hand && !this.drag) DEAD.slice(0, n).forEach((d, i) => { const q = X(d); if (q > lo && q < hi) lie(q, i % 2); });
@@ -90,16 +88,15 @@
       const bob = S.held ? 1.25 : 1 + .05 * Math.sin(c * 4); once("knob", () => new Bit([-30, -30, 60, 60], [[ring(0, 0, 29), C.ink], [ring(0, 0, 24), C.hot], [sv("M-8-7l-8 7 8 7M8-7l8 7-8 7"), C.white, { line: 5 }]], 6, 1.4)).draw(g, kx, ty, 0, bob);
       if (!this.used && (all && S.all === 1)) { const q = Math.sin(c * 2.2) * 34; poker().draw(g, kx - 34 + q * .9, ty - 20, -Math.PI / 2 + .1, .3); }
       if (!S.held && +$("cut").value !== K) $("cut").value = K;
-      // few words
-      if (S.held) say(`Here: ${r.at}.`, "Let go to kill it."); else if (all) { const m = Math.max(26, Math.round(at)); say(S.all < 1 ? `${m} kills. 0 went wrong.` : "106 kills. 0 went wrong.", S.all < 1 ? "The same, at every step." : "12,328 more at random moments: also 0. Now you: drag it, and let go."); }
-      else if (!dead) say(at < 1.5 ? "A robot does a job." : "Every step goes into the log.", at < 1.5 ? "Scroll, and somebody will kill it." : n ? "Now it dies at another place." : "Until somebody comes."); else say(`Killed ${past(r.at)}.`, act > .12 ? did(r) : come > 0 ? "A new one comes, and reads the log." : u > .3 && !this.hand ? "Scroll, and a new one comes." : "");
+      // one sentence
+      put("try1", S.held ? "Let go" : "Try it"); $("at").classList.toggle("less", !!(S.held || this.hand)); if (S.held) return put("at", `Kill it ${r.at}?`); if (all) return put("at", `${Math.max(14, K)} kills. 0\u00a0went wrong.`);
+      if (this.hand) { if (act > .02 && !this.hand.told) { this.hand.told = 1; talk(kind); } return put("at", act > .02 ? DO[kind] : `Killed ${past(r.at)}.`); } put("at", act > .3 ? "A new one goes on.\nPaid once." : dead ? "It dies while it pays." : "It is paying.");
     } };
-  const say = (b, s) => { put("at", b); put("why", s); };
 
   /* ---- 2: take one part out ---- */
-  const SAY = { on: "All four parts are in. Nothing happens twice.", log: "The email went out, and the log is empty.", ask: "It guessed. The email went out twice.", key: "A new key for an old call. The log refuses it, and the run is stuck.", lease: "Two processes write one log, and break it." }, PARTS = Object.keys(SAY);
+  const SAY = { log: ["Take out\nthe log.", "No log:"], lease: ["Let two\ndrive.", "Two drive:"], on: ["All four in:", "All four in:"], ask: ["Do not\nask.", "It guesses:"], key: ["Use a\nnew key.", "New key:"] }, PARTS = Object.keys(SAY), TOLD = { log: "log", lease: "lease", on: "on", ask: "guess", key: "newkey" };
   const part = { m: "", t: 0, p: 0, hand: false,
-    pick(m) { if (m === this.m) return; this.m = m; this.t = 0; document.querySelectorAll("[data-part]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.part !== m))); put("harm", SAY[m]); },
+    pick(m) { if (m === this.m) return; this.m = m; this.t = 0; document.querySelectorAll("[data-part]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.part !== m))); },
     scene(g, S, t, c) {
       const m = this.m, z = Math.min(S.w / 860, S.h * .56 / 500), gy = S.y + S.h * .57; torn("shelf" + (S.w | 0), S.w, 60, C.front[0], 4, 90, 1.4).draw(g, S.x + S.w / 2, gy - 18); g.save(); g.translate(S.x + S.w / 2, gy); g.scale(z, z);
       const L = (n, d, x = 0, r = -.02, k = .62) => { g.save(); g.translate(x, -262); g.rotate(r); g.scale(k, k); log(g, n, d); g.restore(); }, big = (id, w, txt, x, y, r, a) => { if (a > 0) once("st" + id, () => new Bit([-w / 2, -50, w, 100], [[box(-w / 2 + 2, -48, w - 4, 96, 12), C.hot], print(txt, 70, 0, 25, { col: C.white, track: 0 })], 5, 1.3)).draw(g, x, y, r, 1 + 1.1 * Math.exp(-a * 14), undefined, clamp(a * 12)); };
@@ -112,8 +109,8 @@
       g.restore();
     },
     draw(g, B, dt, c) {
-      if (!this.hand) { const q = clamp(this.p, 0, .9999) * 5, i = Math.floor(q); this.pick(PARTS[i]); this.t = (q - i) * 4.6; } else this.t += dt; if (still) this.t = 9;
-      const [S] = B, s = D.off[this.m] || "0".repeat(N), n = s.length, t = this.t, bad = [...s].filter((x) => x === "1").length; put("wrong", `${Math.round(bad * io(seg(t, .9, 2.4)))} of ${n}`);
+      if (!this.hand) { const q = clamp(this.p, 0, .9999) * 2, i = Math.floor(q); this.pick(PARTS[i]); this.t = (q - i) * 4.6; } else this.t += dt; if (still) this.t = 9;
+      const [S] = B, s = D.off[this.m] || "0".repeat(N), n = s.length, t = this.t, bad = [...s].filter((x) => x === "1").length; put("harm", t < 1.1 && this.m !== "on" ? SAY[this.m][0] : `${SAY[this.m][1]}\n${bad}\u00a0of\u00a0${n}\ngo wrong.`);
       const Y = S.y + S.h * .655, H = S.y + S.h - Y, c0 = Math.ceil(Math.sqrt(n * S.w / H * 1.25)), cols = [0, 1, -1, 2, -2, 3].map((d) => c0 + d).find((k) => n % k === 0 || n % k > k * .45) || c0, rows = Math.ceil(n / cols), cw = S.w / cols, ch = H / rows, z = Math.min(cw / 50, ch / 52);
       for (let i = 0; i < n; i++) { const x = S.x + (i % cols + .5) * cw, y = Y + (Math.floor(i / cols) + .92) * ch, at = .9 + rnd(i, 6) * 1.3, f = s[i] === "1" ? seg(t, at, at + .3) : 0, hop = f ? 0 : Math.max(0, Math.sin(c * 3.4 + i * .7)) * 5 * z; if (f < .5) YES().draw(g, x, y - hop, inn(f) * 1.4, z); else NO().draw(g, x - 21 * z * f, y - 14 * z * f, inn(f) * 1.5, z); }
       this.scene(g, S, t, c);
@@ -122,7 +119,7 @@
   /* ---- 3: a thousand calls, one dollar ---- */
   const WHO = Array.from({ length: 1000 }, (_, i) => i).sort((a, b) => rnd(a, 9) - rnd(b, 9)), PLACE = []; WHO.forEach((k, i) => PLACE[k] = i);
   const cash = { m: "", t: 0, p: 0, hand: false,
-    pick(m) { if (m === this.m) return; this.m = m; this.t = 0; document.querySelectorAll("[data-way]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.way === m))); put("how", m === "naive" ? "Everyone looks before anyone has paid. Everyone sees one dollar." : "The cost is held first, in one atomic Redis script. 900 get a 402."); },
+    pick(m) { if (m === this.m) return; this.m = m; this.t = 0; document.querySelectorAll("[data-way]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.way === m))); },
     draw(g, B, dt, c) {
       if (!this.hand) { const p = this.p; this.pick(p < .52 ? "naive" : "hold"); this.t = p < .52 ? seg(p, .04, .44) * 3.4 : seg(p, .54, .92) * 3.2; } else this.t += dt; if (still) this.t = 9;
       const [S] = B, t = this.t, naive = this.m === "naive", take = naive ? 1000 : D.limit.held, r = Math.min(S.w / 23, 40), top = r * 2 + 62, H = S.h - top - 14, want = Math.sqrt(1000 * S.w / H * 1.45), cols = [20, 25, 40, 50].reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a), rows = 1000 / cols, cw = S.w / cols, ch = H / rows, z = Math.min(cw / 33, ch / 44), full = naive ? 2.6 : 1.6, got = clamp((t - .4) / (full - .4)), spent = got * take / 100;
@@ -131,7 +128,7 @@
       const x0 = (cx(0) + cx(1)) / 2; g.fillStyle = C.ink; g.fillRect(x0 - 2, S.y + 32, 4, r * 2 + 20);
       for (let i = 0; i < 10; i++) { const f = clamp(spent - i); once("slot" + (r | 0), () => new Bit([-r, -r, 2 * r, 2 * r], [[ring(0, 0, r - 2), C.pale], [ring(0, 0, r - 4), "#e98d70", { line: 3 }]], 2, 1.2)).draw(g, cx(i), cy); if (!i && (f < 1 || !naive)) coin(r, "$").draw(g, cx(i), cy, 0, 1); if (f > 0) { const b = i ? once("owed" + (r | 0), () => new Bit([-r, -r, 2 * r, 2 * r], [[ring(0, 0, r), C.hot], [ring(0, 0, r * .74), C.white, { line: 2.5 }], print("$", r * 1.12, 0, r * .4, { col: C.white })], 6, 1.3)) : naive ? once("gone" + (r | 0), () => new Bit([-r, -r, 2 * r, 2 * r], [[ring(0, 0, r), C.ink], [sv(`M${-r * .4} ${-r * .4}L${r * .4} ${r * .4}M${r * .4} ${-r * .4}L${-r * .4} ${r * .4}`), C.white, { line: 7 }]], 6, 1.3)) : null; if (b) { if (i || f === 1) b.draw(g, cx(i), cy - (1 - out(f)) * 30, 0, spring(f)); } else if (f === 1) tick(1.6).draw(g, cx(0) + r * .7, cy + r * .62, 0, r / 36); } }
       for (let k = 0; k < 1000; k++) { const o = PLACE[k], x = S.x + (k % cols + .5) * cw, y = S.y + top + (Math.floor(k / cols) + .95) * ch, inside = o < take, on = inside && o < got * take, no = !inside && t > full + (o - take) / 900 * .7, hop = on ? Math.abs(Math.sin(c * 4 + o)) * 7 * z : no ? 0 : Math.max(0, Math.sin(c * 5 + o)) * 5 * z; (on ? YES() : no ? NO() : ASK()).draw(g, x, y - hop, 0, z); }
-      put("got", `${Math.round(got * take).toLocaleString("en-US")} get in`);
+      put("got", naive ? t < .5 ? "1 dollar left. 1,000 calls." : "All 1,000 get in." : "InferRoute lets 100 in.");
     } };
 
   /* ---- the player: where you have scrolled to is where the story is ---- */
@@ -144,40 +141,54 @@
   }
   let c = 0, last = 0, was = "", vh = innerHeight;
   function paint(s, dt) { const g = s.g; F.back(g, c, 0); s.it.draw(g, s.boxes, dt, c, F.V); }
-/* ---- the steps. i: the page, p: how far its story is then, way: [seconds, p] on the way there; a step without a way lays the next sheet on the last ---- */
-  const walkDie = (a, b, c, w) => [[0, a], [w, b], [w + 1.9, c]], STEPS = [{ i: -1, p: 0 }, { i: 0, p: 0 },
-    { i: 0, p: .1446, way: walkDie(0, .08, .1446, 1.8) }, { i: 0, p: .2695, way: [[0, .1446], [3.6, .2695]] }, { i: 0, p: .418, way: walkDie(.27, .35, .418, 2.1) }, { i: 0, p: .5495, way: [[0, .418], [3.6, .5495]] },
-    { i: 0, p: .698, way: walkDie(.55, .63, .698, 2.1) }, { i: 0, p: .8295, way: [[0, .698], [4, .8295]] }, { i: 0, p: 1, way: [[0, .83], [4.6, 1]] },
-    { i: 1, p: 0 }, ...[1, 2, 3, 4].map((k) => ({ i: 1, p: k / 5 + .15, way: [[0, k / 5 + .0001], [3, k / 5 + .15]] })), { i: 2, p: 0 }, { i: 2, p: .46, way: [[0, .03], [3, .46]] }, { i: 2, p: .94, way: [[0, .53], [3, .94]] }];
+  /* ---- the steps. i: the page, p: how far its story is then, way: [seconds, p] on the way there, say: what the voice tells. The first step of a page lays its sheet on the last one, and plays on ---- */
+  const STEPS = [{ i: -1, p: 0 },
+    { i: 0, p: .398, way: [[0, 0], [1.7, .2], [3.5, .398]], say: "k1" }, { i: 0, p: .7999, way: [[0, .398], [3.4, .7999]], say: "k2" }, { i: 0, p: 1, way: [[0, .8], [3.6, 1]], say: "k3" },
+    { i: 1, p: .375, way: [[0, .0001], [3, .375]], say: "p1" }, { i: 1, p: .875, way: [[0, .5001], [3, .875]], say: "p2" },
+    { i: 2, p: .46, way: [[0, .03], [1, .03], [3.4, .46]], say: "c1" }, { i: 2, p: .94, way: [[0, .53], [2.8, .94]], say: "c2" }], SHEET = .95;
   const mine = [0, 1, 2].map((i) => STEPS.filter((s) => s.i === i)), START = [0, 1, 2].map((i) => STEPS.findIndex((s) => s.i === i)); STEPS.forEach((s) => { if (s.i >= 0) s.k = mine[s.i].indexOf(s) / (mine[s.i].length - 1); });
   const level = (s) => { if (s.i < 0) return 0; const e = slides[s.i].sec; return e.offsetTop + s.k * (e.offsetHeight - vh * (s.i < 2 ? 2 : 1)); };   // where the scrollbar stands at a step
   let cur = 0, move = null, own = 0, idle = 0;
   const film = () => document.body.classList.contains("film"), free = () => { kill.hand = null; kill.drag = 0; part.hand = cash.hand = false; };
   const roll = (y) => { own = y; scrollTo({ top: y, behavior: "instant" }); };
   function rest(n) { cur = n; move = null; slides.forEach((s, i) => { const a = STEPS[n]; s.it.p = i === a.i ? a.p : i < a.i ? mine[i].at(-1).p : 0; }); dashes(); }
+  const to = (n, sheet) => { const b = STEPS[n], len = b.way.at(-1)[0]; move = { n, y0: scrollY, y1: level(b), t: 0, sheet, way: b.way, len: sheet + len, rate: 1 }; if (sheet) slides[b.i].it.p = b.way[0][1]; else talk(b.say); cur = n; dashes(); };
   /** one step on (1) or back (-1). While one is playing, another scroll only makes it finish sooner. */
   function step(d) {
-    if (move) { move.rate = 3; return; } const n = clamp(cur + d, 0, STEPS.length - 1), a = STEPS[cur], b = STEPS[n]; if (n === cur) return; free(); const y0 = level(a), y1 = level(b);
-    if (a.i !== b.i) move = { n, y0, y1, t: 0, len: .95, rate: 1 }; else if (d > 0) move = { n, y0, y1, t: 0, len: b.way.at(-1)[0], way: b.way, rate: 1 }; else if (b.i) { roll(y1); rest(n); return; } else move = { n, y0, y1, t: 0, len: .7, way: [[0, a.p], [.7, b.p]], rate: 1 };
-    if (a.i < b.i) slides[b.i].it.p = 0; cur = n; dashes();
+    if (move) { move.rate = 3; return; } const n = clamp(cur + d, 0, STEPS.length - 1), a = STEPS[cur], b = STEPS[n]; if (n === cur) return; free(); if (d > 0) return to(n, a.i === b.i ? 0 : SHEET);
+    hush(); if (a.i !== b.i) move = { n, y0: scrollY, y1: level(b), t: 0, sheet: SHEET, len: SHEET, rate: 1 }; else if (b.i) { roll(level(b)); return rest(n); } else move = { n, y0: scrollY, y1: level(b), t: 0, sheet: 0, len: .7, way: [[0, a.p], [.7, b.p]], rate: 1 }; cur = n; dashes();
   }
-  function go(id) { free(); const n = START[slides.findIndex((s) => s.id === id)]; if (cur === n) return; move = { n, y0: scrollY, y1: level(STEPS[n]), t: 0, len: .95, rate: 1 }; slides[STEPS[n].i].it.p = 0; cur = n; dashes(); }
+  /** straight to a step of a page */
+  function go(id, k = 0) { free(); const n = START[slides.findIndex((s) => s.id === id)] + k; if (cur !== n) to(n, SHEET); }
   function run(dt) {
-    if (!move) return; const m = move; m.t = Math.min(m.len, m.t + dt * m.rate); const f = m.t / m.len; roll(mix(m.y0, m.y1, m.way ? f : io(f)));
-    if (m.way) { const w = m.way, j = Math.max(1, w.findIndex((k) => k[0] >= m.t)); slides[STEPS[m.n].i].it.p = mix(w[j - 1][1], w[j][1], seg(m.t, w[j - 1][0], w[j][0])); } if (f >= 1) rest(m.n);
+    if (!move) return; const m = move, was = m.t; m.t = Math.min(m.len, m.t + dt * m.rate); const q = m.t - m.sheet; roll(mix(m.y0, m.y1, m.sheet ? io(clamp(m.t / m.sheet)) : m.t / m.len)); if (m.way && m.sheet && was < m.sheet && q >= 0) talk(STEPS[m.n].say);
+    if (m.way && q >= 0) { const w = m.way, j = Math.max(1, w.findIndex((k) => k[0] >= q - 1e-9)); slides[STEPS[m.n].i].it.p = mix(w[j - 1][1], w[j][1], seg(q, w[j - 1][0], w[j][0])); } if (m.t >= m.len) rest(m.n);
   }
+
+  /* ---- the voice. A browser gives no sound before the first press, so until then a button asks for it ---- */
+  const au = new Audio(), clips = {}, snd = $("snd"); let told = "", voice = true, asleep = false, fetched = false;
+  const label = () => { snd.classList.toggle("ask", voice && asleep); snd.classList.toggle("off", !voice); snd.setAttribute("aria-label", voice && !asleep ? "Turn the voice off" : "Turn the voice on"); };
+  function hush() { told = ""; au.pause(); }
+  function talk(id) {
+    au.pause(); told = id; if (!fetched) { fetched = true; ["k1", "k2", "k3", "p1", "p2", "c1", "c2", ...Object.keys(DO), ...Object.values(TOLD), "naive", "hold"].forEach((k) => fetch(`/meshloop/say/${k}.m4a`).then((r) => r.ok ? r.blob() : null).then((b) => { if (b) clips[k] = URL.createObjectURL(b); }).catch(() => {})); }
+    if (!voice || film()) return; au.src = clips[id] || `/meshloop/say/${id}.m4a`; au.play().then(() => { asleep = false; label(); }).catch((e) => { if (e.name === "NotAllowedError") { asleep = true; label(); } });
+  }
+  snd.onclick = () => { if (asleep) return talk(told || STEPS[cur].say); voice = !voice; label(); if (voice) talk(told || STEPS[cur].say); else au.pause(); };
+  for (const k of ["pointerup", "touchend", "keydown"]) addEventListener(k, (e) => { if (asleep && voice && told && !e.target.closest?.("#snd,button,a")) talk(told); }, { passive: true });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) au.pause(); });
+
   // the light dashes at the side: how many steps this page has, and where you are
   const side = $("steps"); let drawn = "";
   function dashes() { const i = STEPS[cur].i, k = i < 0 ? 0 : cur - START[i], key = i + "|" + k; document.body.classList.toggle("inside", i >= 0); if (key === drawn || i < 0) return; if (drawn.split("|")[0] !== String(i)) side.replaceChildren(...mine[i].map(() => document.createElement("i"))); drawn = key; [...side.children].forEach((e, j) => e.className = j <= k ? "on" : ""); $("next").classList.toggle("last", cur === STEPS.length - 1); }
 
   function frame(n) {
-    requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (document.hidden || film()) { if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } c += still ? 0 : dt;
+    requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (document.hidden || film()) { if (!au.paused) hush(); if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } c += still ? 0 : dt;
     const key = F.px + "|" + F.k; if (key !== was) { was = key; fit(); vh = slides[0].pin.offsetHeight; if (!still && !move) roll(level(STEPS[cur])); } vh = slides[0].pin.offsetHeight; if (!still) run(dt); const top = slides.map((s) => s.sec.getBoundingClientRect().top);
     // the scrollbar itself, or a jump of the browser: take the nearest step
     if (!still && !move) { if (Math.abs(scrollY - own) > 2) { idle = own === scrollY ? idle : n; own = scrollY; } else if (idle && n - idle > 160) { idle = 0; let b = 0; STEPS.forEach((s, i) => { if (Math.abs(level(s) - scrollY) < Math.abs(level(STEPS[b]) - scrollY)) b = i; }); roll(level(STEPS[b])); if (b !== cur) { free(); rest(b); } } }
     if (!still) { const f = clamp(1 - top[0] / vh), v = f > 0 && f < 1 ? `translateY(${(-f * vh * .09).toFixed(1)}px)` : ""; if (stage.style.transform !== v) stage.style.transform = head.style.transform = v; }
     slides.forEach((s, i) => {
-      const next = i < 2 ? top[i + 1] : 1e9, f = i < 2 && !still ? clamp(1 - next / vh) : 0, v = f > 0 && f < 1 ? `translateY(${(-f * 9).toFixed(2)}%)` : ""; if (s.pin.style.transform !== v) s.pin.style.transform = v; if (still) s.it.p = 1;
+      const next = i < 2 ? top[i + 1] : 1e9, f = i < 2 && !still ? clamp(1 - next / vh) : 0, v = f > 0 && f < 1 ? `translateY(${(-f * 9).toFixed(2)}%)` : ""; if (s.pin.style.transform !== v) s.pin.style.transform = v; if (still) s.it.p = 1; const a = STEPS[cur], on = still || !!s.it.hand || !!s.it.drag || a.i === i && a === mine[i].at(-1) && (!move || move.t > move.len - .5); if (s.it.on !== on) { s.it.on = on; s.sec.classList.toggle('try', on); }
       if (top[i] >= vh - 1 || i < 2 && next < vh * .5 || top[i] + s.sec.offsetHeight < 2) return; paint(s, dt);
     });
   }
@@ -195,18 +206,18 @@
   /* cut the paper of these pages as the page opens, before anybody comes to them */
   function ahead() {
     if (!F.k) return setTimeout(ahead, 300); fit(); const pile = [], see = (s) => { for (const b of wanted(() => { F.back(s.g, 0, 0); s.it.draw(s.g, s.boxes, 0, 1, F.V); })) if (!pile.includes(b)) pile.push(b); };
-    for (const s of slides) { const p = s.it.p, hand = s.it.hand; s.it.hand = null; for (let q = 0; q < 1.001; q += .02) { s.it.p = Math.min(q, .9999); see(s); } if (s.it === kill) { for (const k of [25, 96, 94, 106]) for (const t of [3, 4.6, 5.2, 6]) { kill.hand = { k, t }; see(s); } kill.end = 1; kill.hand = null; kill.p = 1; see(s); kill.end = 0; } s.it.p = p; s.it.hand = hand; }
+    for (const s of slides) { const p = s.it.p, hand = s.it.hand; s.it.hand = null; for (let q = 0; q < 1.001; q += .02) { s.it.p = Math.min(q, .9999); see(s); } if (s.it === kill) { for (const k of [6, 14, 25, 26, 96, 94, 106]) for (const t of [2.3, 3.6, 4.1, 4.7]) { kill.hand = { k, t }; see(s); } kill.end = 1; kill.hand = null; kill.p = 1; see(s); kill.end = 0; } if (s.it === part) for (const m of PARTS) { part.hand = true; part.m = ''; part.pick(m); for (const t of [.6, 1.5, 2, 3]) { part.t = t; see(s); } } s.it.p = p; s.it.hand = hand; }
     for (const f of [ASK, YES, NO]) pile.push(f()); for (const b of pile) b.bake(F.k);
   }
   setTimeout(ahead, 60);
   const hold = (it, v) => { it.hand = v; };
-  const cut = $("cut"), die = (k) => { kill.drag = 0; kill.used = true; hold(kill, { k: clamp(Math.round(k), 1, N), t: 0 }); }; cut.max = N;
-  cut.oninput = () => { kill.hand = null; kill.drag = +cut.value; cut.setAttribute("aria-valuetext", D.kills[cut.value - 1].at); }; cut.onchange = () => die(+cut.value); $("now").onclick = () => die(kill.hand ? kill.hand.k : kill.now(0).at);
-  document.querySelectorAll("[data-part]").forEach((b) => b.onclick = () => { const m = part.m === b.dataset.part && b.getAttribute("aria-pressed") === "false" ? "on" : b.dataset.part; hold(part, true); part.pick(m); part.t = 0; });
-  document.querySelectorAll("[data-way]").forEach((b) => b.onclick = () => { hold(cash, true); cash.pick(b.dataset.way); cash.t = 0; });
+  const cut = $("cut"), die = (k) => { hush(); kill.drag = 0; kill.used = true; hold(kill, { k: clamp(Math.round(k), 1, N), t: 0 }); }; cut.max = N;
+  cut.oninput = () => { if (!kill.drag) hush(); kill.hand = null; kill.drag = +cut.value; cut.setAttribute("aria-valuetext", D.kills[cut.value - 1].at); }; cut.onchange = () => die(+cut.value); $("now").onclick = () => die(kill.hand ? kill.hand.k : kill.now(0).at);
+  document.querySelectorAll("[data-part]").forEach((b) => b.onclick = () => { const m = part.m === b.dataset.part && b.getAttribute("aria-pressed") === "false" ? "on" : b.dataset.part; hold(part, true); part.pick(m); part.t = 0; talk(TOLD[m]); });
+  document.querySelectorAll("[data-way]").forEach((b) => b.onclick = () => { hold(cash, true); cash.pick(b.dataset.way); cash.t = 0; talk(b.dataset.way); });
   document.querySelector(".down").onclick = (e) => { e.preventDefault(); still ? $("kill").scrollIntoView() : step(1); };
   part.pick("on"); cash.pick("naive"); addEventListener("resize", () => was = ""); document.fonts?.ready.then(() => was = ""); document.fonts?.load(MONO(20)); if (still) kill.hand = { k: 14, t: 9 };
   requestAnimationFrame((n) => { last = n; frame(n); });
   /** for the tests: a page as it is at p of its story, or after a hand chose something, some seconds ago */
-  window.meshloopSim = { slides, kill, part, cash, STEPS, go, get cur() { return cur; }, get moving() { return !!move; }, at(id, p, choice, t = 9) { fit(); const s = slides.find((x) => x.id === id), it = s.it; it.p = p; it.hand = null; if (choice != null) { if (it === kill) it.hand = { k: choice, t }; else { it.hand = true; it.pick(choice); it.t = t; } } if (it === kill) it.end = 0; c = 2 + p * 9; paint(s, 0); } };
+  window.meshloopSim = { slides, kill, part, cash, STEPS, go, get cur() { return cur; }, get moving() { return !!move; }, get voice() { return { told, asleep, on: voice, plays: !au.paused && au.currentTime > 0 }; }, at(id, p, choice, t = 9) { fit(); const s = slides.find((x) => x.id === id), it = s.it; it.p = p; it.hand = null; if (choice != null) { if (it === kill) it.hand = { k: choice, t }; else { it.hand = true; it.pick(choice); it.t = t; } } if (it === kill) it.end = 0; c = 2 + p * 9; paint(s, 0); } };
 })();

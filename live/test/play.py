@@ -1,4 +1,4 @@
-"""The page as a visitor uses it: click, listen, pause, jump, close. play.py [url] [--pictures prefix] [--only smooth]. About 40 s; parts run side by side."""
+"""The page as a visitor uses it: click, listen, pause, jump, close. play.py [url] [--pictures prefix] [--only slides,smooth]. About 40 s; parts run side by side."""
 import os,sys,http.server,threading
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
@@ -20,7 +20,7 @@ def part(name,w=1280,h=800,touch=False,scale=1):
     out=[]
     def ok(what,v,yes): out.append(f"{'ok  ' if yes else 'BAD '} {name}: {what} {v}"); yes or bad.append(what)
     with sync_playwright() as p:
-        b=p.chromium.launch(channel='chrome',args=['--autoplay-policy=user-gesture-required']); x=b.new_context(viewport={'width':w,'height':h},has_touch=touch,device_scale_factor=scale); g=x.new_page(); err=[]
+        b=p.chromium.launch(channel='chrome',args=['--autoplay-policy=user-gesture-required']); x=b.new_context(viewport={'width':w,'height':h},has_touch=touch,device_scale_factor=scale); g=x.new_page(); g.set_default_timeout(12000); err=[]
         g.on('pageerror',lambda e:err.append(str(e))); g.on('response',lambda r:err.append(f'{r.status} {r.url}') if r.status>399 else None)
         g.goto(U); g.wait_for_function('document.body.classList.contains("ready")'); g.wait_for_timeout(700); T=lambda:g.evaluate('[meshloopFilm.t,meshloopFilm.voice.currentTime,meshloopFilm.run]'); pic=lambda n:O and g.screenshot(path=f'{O}{name}-{n}.jpg',type='jpeg',quality=84)
         if name in('mouse','phone'):
@@ -38,48 +38,57 @@ def part(name,w=1280,h=800,touch=False,scale=1):
             low=min(worst.values()); ok(f'{len(worst)} steps, the slowest',low,low[0]>=54); ok('all steps together, frames a second',round(sum(x[0] for x in worst.values())/len(worst),1),sum(x[0] for x in worst.values())/len(worst)>=57.5)
             g.evaluate("scrollTo({top:0,behavior:'instant'})"); g.wait_for_timeout(2500); ok('the front: frames a second, 95 of 100 under, worst (ms)',(f:=g.evaluate(F,3000)),f[0]>=57); g.click('#pill')
             for a in(2,30,57,71,79): g.evaluate("t=>{const b=document.getElementById('bar');b.value=t;b.dispatchEvent(new Event('input'))}",a); g.wait_for_timeout(150); f=g.evaluate(F,4000); ok(f'the film from {a} s',f,f[0]>=57)
+        if name=='silent':   # somebody who has pressed nothing yet, so no evaluate here: it counts as a press
+            y=b.new_context(viewport={'width':w,'height':h}).new_page(); y.goto(U); y.wait_for_timeout(2500); y.mouse.move(w/2,h/2); y.mouse.wheel(0,120); y.wait_for_timeout(2500); ok('before the first press a button asks for the voice',y.locator('#snd').get_attribute('class'),y.is_visible('#snd span')); O and y.screenshot(path=f'{O}silent.jpg',type='jpeg',quality=80)
+            y.click('#snd'); y.wait_for_timeout(1500); v=y.evaluate('meshloopSim.voice'); ok('one press, and it speaks',v,v['plays'] and v['told']=='k1' and not y.is_visible('#snd span'))
+            y=b.new_context(viewport={'width':w,'height':h}).new_page(); y.goto(U); y.wait_for_timeout(2500); y.mouse.move(w/2,h/2); y.mouse.wheel(0,120); y.wait_for_timeout(2500); y.mouse.click(w*.4,h*.45); y.wait_for_timeout(1200); v=y.evaluate('meshloopSim.voice'); ok('a press anywhere is enough',v,v['plays'])
         if name=='words':   # is every sentence really on the picture, just before its scene ends?
             g.evaluate('window.requestAnimationFrame=()=>0'); g.wait_for_timeout(60)
             r=g.evaluate("""()=>{const F=meshloopFilm,o=[],c=document.getElementById('c'),q=c.getContext('2d',{willReadFrequently:true});F.S.forEach((s,i)=>{const T=s.say,ends=T.map((b,j)=>(T[j+1]?T[j+1].t:s.long)-.05);T.forEach((b,j)=>{i?F.at(s.t0+ends[j]):F.hero(3);const k=c.height/innerHeight,x=58*innerHeight/900*k|0,y=(i?112:96)*innerHeight/900*k|0,n=b.L.length,h=(i?78:131)*innerHeight/900*k;b.L.forEach((l,r)=>{const d=q.getImageData(x,y+r*h|0,190*k*innerHeight/900|0,h*.86|0).data;let m=0;for(let p=0;p<d.length;p+=4){const v=d[p]+d[p+1]+d[p+2];if(s.night?v>640:v<190)m++}o.push([l[0],+(m/d.length*400).toFixed(1)])})})});return o}""")
             low=[x for x in r if x[1]<8]; ok(f'{len(r)} lines, share of ink where they stand: least',min(r,key=lambda x:x[1]),not low)
             for x in low: out.append('     missing: '+str(x))
         if name in('slides','slides-phone'):   # a page holds still while it is scrolled through, and does what a hand tells it
-            Q=lambda i:g.inner_text('#'+i).replace('\xa0',' '); C=lambda:g.evaluate('meshloopSim.cur'); N=g.evaluate('meshloopSim.STEPS.length')
+            Q=lambda i:' '.join(g.inner_text('#'+i).split()); C=lambda:g.evaluate('meshloopSim.cur'); N=g.evaluate('meshloopSim.STEPS.length')
             done=lambda:g.wait_for_function('!meshloopSim.moving',timeout=30000)
             # a push of the fingers: it swells, and then dies away for more than a second, as a trackpad sends it
             push=lambda big=60,d=1:g.evaluate("([big,d])=>new Promise(r=>{let i=0;(function f(){const v=i<6?big*(i+1)/6:big*Math.exp(-(i-6)/16);if(v<.6)return r(i);document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:v*d,bubbles:true,cancelable:true}));i++;setTimeout(f,16)})()})",[big,d])
             def swipe(d=1): g.evaluate("d=>{const t=document.elementFromPoint(innerWidth/2,innerHeight*.5),f=(y)=>new Touch({identifier:1,target:t,clientX:200,clientY:y}),e=(n,y)=>t.dispatchEvent(new TouchEvent(n,{touches:n==='touchend'?[]:[f(y)],changedTouches:[f(y)],bubbles:true,cancelable:true}));e('touchstart',500);for(let i=1;i<30;i++)e('touchmove',500-d*i*14);e('touchend',90)}",d)
             on=(lambda:swipe()) if touch else (lambda:push())
-            def go(d): g.evaluate("d=>meshloopSim.go(d)",d); done(); g.wait_for_timeout(120)
+            def go(d,k=0): g.evaluate("([d,k])=>meshloopSim.go(d,k)",[d,k]); done(); g.wait_for_timeout(120)
             say=[]; at=[]
-            for n in range(1,N): on(); done(); g.wait_for_timeout(200); at.append(C()); say.append([Q('at'),Q('why'),Q('wrong'),Q('got')]); (O and g.screenshot(path=f'{O}{name}-step{n:02}.jpg',type='jpeg',quality=80))
+            for n in range(1,N): on(); done(); g.wait_for_timeout(200); at.append(C()); say.append([Q('at'),Q('harm'),Q('got')]); (O and g.screenshot(path=f'{O}{name}-step{n:02}.jpg',type='jpeg',quality=80))
             ok('one push, one step, to the end',at,at==list(range(1,N)))
-            want=[(1,0,'A robot does a job.'),(2,0,'Killed while the model was answering.'),(3,1,'The reply was lost. It asks again.'),(4,0,'Killed after the charge went out.'),(5,1,'Same key again, so it counts once.'),(6,0,'Killed after the email went out.'),(7,1,'It can\'t know, so it asks a person: "It went out."'),(8,0,'106 kills. 0 went wrong.'),(9,2,'0 of 106'),(10,2,'86 of 86'),(11,2,'8 of 106'),(12,2,'24 of 106'),(13,2,'103 of 106'),(14,3,'0 get in'),(15,3,'1,000 get in'),(16,3,'100 get in')]
+            want=[(1,0,'It dies while it pays.'),(2,0,'A new one goes on. Paid once.'),(3,0,'106 kills. 0 went wrong.'),(4,1,'No log: 86 of 86 go wrong.'),(5,1,'Two drive: 103 of 106 go wrong.'),(6,2,'All 1,000 get in.'),(7,2,'InferRoute lets 100 in.')]
             miss=[(n,x,say[n-1][k]) for n,k,x in want if say[n-1][k]!=x]; ok('and every step says its own thing',miss or len(want),not miss)
-            on(); done(); ok('after the last one it stays',C(),C()==N-1)
+            on(); done(); ok('after the last one it stays',C(),C()==N-1); ok('a short way: no more than 9 scrolls',N-1,N-1<=9)
+            V=lambda:g.evaluate('meshloopSim.voice')
+            go('kill'); g.click('#snd') if V()['asleep'] else None; g.wait_for_function('meshloopSim.voice.plays',timeout=15000); ok('then it speaks',V(),V()['told']=='k1' and not g.is_visible('#snd span')); g.click('#snd'); g.wait_for_timeout(300); ok('and is quiet when asked',V(),not V()['plays'] and not V()['on']); g.click('#snd'); g.wait_for_function('meshloopSim.voice.plays',timeout=15000); on(); g.wait_for_timeout(600); ok('the next step has its own words',V()['told'],V()['told']=='k2'); done()
             if not touch:
-                g.evaluate("meshloopSim.go('kill')"); done(); push(400); done(); ok('a very hard push is one step too',C(),C()==2); g.wait_for_timeout(300)
+                go('part'); go('kill'); push(400); done(); ok('a very hard push is one step too',C(),C()==2); g.wait_for_timeout(300)
                 g.mouse.move(w/2,h/2); [g.mouse.wheel(0,120) for _ in range(6)]; done(); ok('six clicks of a mouse wheel in a row: one step',C(),C()==3); g.wait_for_timeout(300); push(60,-1); done(); ok('and back',C(),C()==2); g.wait_for_timeout(300)
                 push(); g.wait_for_timeout(200); push(); a=g.evaluate('meshloopSim.moving'); done(); ok('a second push only hurries the step',C(),C()==3); g.keyboard.press('PageDown'); done(); ok('keys',C(),C()==4); g.click('#next'); done(); ok('the arrow',C(),C()==5)
-                g.evaluate("scrollTo(0,document.getElementById('part').offsetTop+30)"); g.wait_for_timeout(900); ok('a jump of the browser lands on a step',[C(),g.evaluate("Math.round(document.querySelector('#part .pin').getBoundingClientRect().top)")],C()==9)
-            else: swipe(-1); done(); ok('and back',C(),C()==N-2)
-            go('kill')
+                g.evaluate("scrollTo(0,document.getElementById('part').offsetTop+30)"); g.wait_for_timeout(900); ok('a jump of the browser lands on a step',[C(),g.evaluate("Math.round(document.querySelector('#part .pin').getBoundingClientRect().top)")],C()==4)
+            else: c0=C(); swipe(-1); done(); ok('and back',C(),C()==c0-1)
+            go('kill',2); g.wait_for_timeout(700)
             r=g.evaluate("(()=>{const r=document.getElementById('cut').getBoundingClientRect();return [r.left,r.top+r.height/2,r.width]})()"); X=lambda k:r[0]+r[2]*(.012+(k-1)/105*.976)
             if not touch:
-                g.mouse.move(X(1),r[1]); g.mouse.down(); g.mouse.move(X(14),r[1],steps=6); g.mouse.move(X(52),r[1],steps=12); g.wait_for_timeout(200); ok('drag: it says where you are',Q('at'),Q('at').startswith('Here:') and 'Let go' in Q('why')); pic('drag'); g.mouse.up(); g.wait_for_timeout(1500); ok('let go: it dies there',Q('at'),Q('at').startswith('Killed')); g.wait_for_timeout(4000)
-            g.fill('#cut','26'); g.wait_for_timeout(5600); ok('kill 26: it asks a person',Q('at')+' '+Q('why'),Q('at')=='Killed after the email went out.' and 'It went out' in Q('why')); pic('kill'); g.fill('#cut','25'); g.wait_for_timeout(5600); ok('kill 25: it never went',Q('why'),'It never went' in Q('why')); g.click('#now'); g.wait_for_timeout(1500); ok('the button kills it again',Q('at'),Q('at')=='Killed before the email went out.')
-            c0=C(); on(); done(); g.wait_for_timeout(200); ok('scrolling on, the story goes on',Q('at'),C()==c0+1 and Q('at')=='Killed while the model was answering.')
-            go('part')
-            for k,v in dict(log='86 of 86',ask='8 of 106',key='24 of 106',lease='103 of 106').items(): g.click(f'[data-part={k}]'); g.wait_for_timeout(2700); ok('without '+k,Q('wrong'),Q('wrong')==v); pic('part-'+k)
-            g.click('[data-part=lease]'); g.wait_for_timeout(300); ok('put back',Q('wrong'),Q('wrong')=='0 of 106')
-            go('cash')
-            g.click('[data-way=naive]'); g.wait_for_timeout(3300); ok('check, then charge',Q('got'),Q('got')=='1,000 get in'); pic('naive'); g.click('[data-way=hold]'); g.wait_for_timeout(3000); ok('hold first',Q('got'),Q('got')=='100 get in'); pic('hold')
+                g.mouse.move(X(1),r[1]); g.mouse.down(); g.mouse.move(X(14),r[1],steps=6); g.mouse.move(X(52),r[1],steps=12); g.wait_for_timeout(200); ok('drag: it says where you are',Q('at'),Q('at').startswith('Kill it ') and Q('try1')=='Let go'); pic('drag'); g.mouse.up(); g.wait_for_timeout(1500); ok('let go: it dies there',Q('at'),Q('at').startswith('Killed')); g.wait_for_timeout(4000)
+            g.fill('#cut','26'); g.wait_for_timeout(1200); ok('kill 26: it says where',Q('at'),Q('at')=='Killed after the email went out.'); g.wait_for_timeout(4200); ok('and a person is asked, aloud too',[Q('at'),V()['told']],Q('at')=='It asks a person.' and V()['told']=='ask'); pic('kill'); g.evaluate("document.getElementById('now').click()"); g.wait_for_timeout(1200); ok('the button kills it again',Q('at'),Q('at')=='Killed after the email went out.')
+            c0=C(); on(); done(); g.wait_for_timeout(200); ok('scrolling on, the story goes on',C(),C()==c0+1)
+            go('part'); on(); done()
+            for k,v in dict(log='No log: 86 of 86 go wrong.',ask='It guesses: 8 of 106 go wrong.',key='New key: 24 of 106 go wrong.',lease='Two drive: 103 of 106 go wrong.').items(): g.click(f'[data-part={k}]') if Q('harm')!=v else None; g.wait_for_timeout(2700); ok('without '+k,Q('harm'),Q('harm')==v); pic('part-'+k)
+            g.click('[data-part=lease]'); g.wait_for_timeout(300); ok('put back',[Q('harm'),V()['told']],Q('harm')=='All four in: 0 of 106 go wrong.' and V()['told']=='on')
+            go('cash'); on(); done()
+            g.click('[data-way=naive]'); g.wait_for_timeout(3300); ok('check, then charge',Q('got'),Q('got')=='All 1,000 get in.'); pic('naive'); g.click('[data-way=hold]'); g.wait_for_timeout(3000); ok('hold first',Q('got'),Q('got')=='InferRoute lets 100 in.'); pic('hold')
             ok('no words over an edge',(o:=g.evaluate("()=>[...document.querySelectorAll('.txt,.end,.keys button,#now,#cash .go a')].filter(e=>{const r=e.getBoundingClientRect();return r.left<0||r.right>innerWidth+1||e.scrollWidth>e.clientWidth+2}).map(e=>e.className+e.textContent.slice(0,20))")),not o)
             hit=g.evaluate("()=>['kill','part','cash'].flatMap(i=>{const s=document.getElementById(i),t=s.querySelector('.txt').lastElementChild.getBoundingClientRect();return [...s.querySelectorAll('.box')].flatMap(e=>{const b=e.getBoundingClientRect();return b.left<t.right&&t.left<b.right&&t.bottom>b.top+1&&t.top<b.bottom?[i+' '+Math.round(t.bottom-b.top)]:[]})})"); ok('no words over a picture',hit,not hit)
             ok('nothing wider than the screen',g.evaluate('document.documentElement.scrollWidth'),g.evaluate('document.documentElement.scrollWidth<=innerWidth'))
         ok('errors on the page',err,not err); b.close()
     return '\n'.join(out)
 ONLY=sys.argv[sys.argv.index('--only')+1] if '--only' in sys.argv else ''
-with ThreadPoolExecutor(5) as ex:
-    for r in ex.map(lambda a:part(**a),[dict(name='mouse'),dict(name='phone',w=390,h=844,touch=True,scale=2),dict(name='words'),dict(name='slides'),dict(name='slides-phone',w=390,h=844,touch=True,scale=2)] if not ONLY else []): print(r,flush=True)
-print(part('smooth',1440,900,scale=2)); print('ALL OK' if not bad else f'{len(bad)} BAD'); sys.exit(bool(bad))
+P=[dict(name='mouse'),dict(name='phone',w=390,h=844,touch=True,scale=2),dict(name='words'),dict(name='silent'),dict(name='slides'),dict(name='slides-phone',w=390,h=844,touch=True,scale=2)]; P=[a for a in P if not ONLY or a['name'] in ONLY.split(',')]
+if P:
+    with ThreadPoolExecutor(6) as ex:
+        for r in ex.map(lambda a:part(**a),P): print(r,flush=True)
+if not ONLY or 'smooth' in ONLY.split(','): print(part('smooth',1440,900,scale=2))   # alone: it measures frames
+print('ALL OK' if not bad else f'{len(bad)} BAD'); sys.exit(bool(bad))
