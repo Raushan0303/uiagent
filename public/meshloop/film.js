@@ -166,7 +166,7 @@
   function close() { if (!film) return; go(false); film = false; body.classList.remove("film", "dark", "over", "idle"); shown = -1; size(); $("wheel").focus({ preventScroll: true }); }
   function seek(x) { t = clamp(x, 0, TIMES.total); if (run) sound(true); show(); }
   document.querySelectorAll("[data-play]").forEach((b) => b.addEventListener("click", open));
-  $("pp").onclick = () => go(!run); $("again").onclick = () => { t = 0; go(true); }; $("x").onclick = close; $("back").onclick = () => { close(); $("code").scrollIntoView(); };
+  $("pp").onclick = () => go(!run); $("again").onclick = () => { t = 0; go(true); }; $("x").onclick = close;
   const bar = $("bar"), dash = S.slice(1).map((x) => { const e = document.createElement("i"); $("dashes").prepend(e); return e; }).reverse();
   bar.max = TIMES.total; bar.oninput = () => seek(+bar.value); cv.addEventListener("click", () => { if (film) go(!run); });
   for (const e of ["pointermove", "pointerdown"]) stage.addEventListener(e, () => film && show());
@@ -178,7 +178,7 @@
 
   function frame(n) {
     requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (document.hidden) return;
-    if (!film) { if (scrollY >= h) return; c += still ? 0 : dt; over += ((hover ? 1 : 0) - over) * (1 - Math.exp(-dt * 12)); paint(0, 9, still ? 3 : c); return; }
+    if (!film) { c += still ? 0 : dt; over += ((hover ? 1 : 0) - over) * (1 - Math.exp(-dt * 12)); paint(0, 9, still ? 3 : c); return; }
     if (run) { t += dt; c += dt; const d = voice.currentTime - t; if (!voice.paused && voice.readyState > 2) t += Math.abs(d) > .15 ? d : d * .08; else if (!voice.paused && voice.readyState < 3) t -= dt; if (t >= TIMES.total) { t = TIMES.total; go(false); } }
     const i = act(t), a = t - S[i].t0, first = i === 1; paint(i, a, c, i - 1, clamp(a / .5), first ? 9 : t - S[i - 1].t0);
     if (i !== shown) { shown = i; body.classList.toggle("dark", !!S[i].night); }

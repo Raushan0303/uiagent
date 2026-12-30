@@ -14,18 +14,17 @@
 <link rel="preload" href="/meshloop/fonts/InstrumentSans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Instrument;font-weight:500 700;src:url(/meshloop/fonts/InstrumentSans.woff2) format("woff2");font-display:swap}
-@font-face{font-family:PlexMono;font-weight:500;src:url(/meshloop/fonts/IBMPlexMono-Medium.woff) format("woff");font-display:swap}
 :root{--ink:#1b1311;--white:#fffaf3;--side:clamp(20px,4vw,58px)}
 *{box-sizing:border-box}html{background:#ff9d7e;color:var(--ink);-webkit-text-size-adjust:100%}
 body{margin:0;font:500 19px/1.45 Instrument,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.012em}
 a{color:inherit}:focus-visible{outline:3px solid currentColor;outline-offset:4px;border-radius:4px}
 .top{position:absolute;z-index:20;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:20px var(--side);transition:color .5s}
-.top b{display:flex;align-items:center;gap:8px;font-weight:700;font-size:23px;letter-spacing:-.045em}.top nav{display:flex;gap:26px;font-weight:600;font-size:17px}.top a{text-decoration:none;padding:8px 0}.top nav a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.top b{display:flex;align-items:center;gap:8px;font-weight:700;font-size:23px;letter-spacing:-.045em}.top nav{display:flex;gap:26px;font-weight:600;font-size:17px}.top a{text-decoration:none;padding:8px 0}.top .m{width:27px;height:27px}.top nav a{display:flex;align-items:center}.top .o{margin-left:6px}.top .o{width:15px;height:15px}.top nav a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
 #stage{position:relative;height:100vh;height:100svh;overflow:hidden;background:linear-gradient(135deg,#ffb8a0,#ff8f6e)}#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .words{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .lead{position:absolute;z-index:2;left:var(--x0,58px);top:calc(var(--u,1px)*512);width:calc(var(--u,1px)*640);opacity:0;transition:opacity .4s}.ready .lead{opacity:1}
 .lead p{margin:0 0 calc(var(--u,1px)*26);font-weight:600;font-size:max(17px,calc(var(--u,1px)*25));line-height:1.32;letter-spacing:-.03em;text-wrap:pretty}
-.pill{display:inline-flex;align-items:center;gap:12px;min-height:56px;padding:0 26px 0 22px;border:0;font:700 19px/1 Instrument,Arial,sans-serif;letter-spacing:-.03em;background:var(--ink);color:var(--white);box-shadow:3px 5px 10px #5c0e0070;cursor:pointer}.pill:hover{transform:translate(-1px,-1px)}.pill:active{transform:translate(1px,2px)}
+.lead .n{display:none}.top nav i{font-style:normal;white-space:pre}.pill{display:inline-flex;flex:none;white-space:nowrap;align-items:center;gap:12px;min-height:56px;padding:0 26px 0 22px;border:0;font:700 19px/1 Instrument,Arial,sans-serif;letter-spacing:-.03em;background:var(--ink);color:var(--white);box-shadow:3px 5px 10px #5c0e0070;cursor:pointer}.pill:hover{transform:translate(-1px,-1px)}.pill:active{transform:translate(1px,2px)}
 #wheel{position:absolute;z-index:2;left:var(--wx);top:var(--wy);width:calc(var(--wr)*2);height:calc(var(--wr)*2);margin:calc(var(--wr)*-1) 0 0 calc(var(--wr)*-1);padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
 .film{overflow:hidden}.film #stage{position:fixed;inset:0;z-index:40;height:100vh;height:100dvh;cursor:default}.film .lead,.film #wheel,.film .top{visibility:hidden}.film.idle #stage{cursor:none}
 .ui{position:absolute;z-index:5;left:var(--side);right:var(--side);bottom:max(4px,env(safe-area-inset-bottom));display:none;align-items:center;gap:10px;height:48px;color:var(--white);transition:opacity .5s}.film .ui{display:flex}.idle .ui{opacity:.6}
@@ -36,52 +35,27 @@ a{color:inherit}:focus-visible{outline:3px solid currentColor;outline-offset:4px
 #cap{position:absolute;z-index:4;left:50%;bottom:72px;max-width:min(92vw,46em);width:max-content;transform:translateX(-50%);margin:0;padding:7px 14px;background:#1b1311e6;color:var(--white);font-weight:500;font-size:clamp(16px,1.5vw,21px);line-height:1.35;text-align:center;display:none}.film.cc #cap:not(:empty){display:block}
 #end{position:absolute;z-index:4;left:0;right:0;top:40.5%;display:flex;flex-direction:column;align-items:center;gap:22px;padding:0 24px;text-align:center;opacity:0;visibility:hidden;transform:translateY(16px);transition:opacity .3s,transform .3s,visibility 0s .3s}.film.over #end{opacity:1;visibility:visible;transform:none;transition:opacity .5s,transform .7s cubic-bezier(.2,.7,.2,1),visibility 0s}
 #end p{margin:0;font-weight:700;font-size:clamp(21px,2.1vw,32px);line-height:1.2;letter-spacing:-.04em;text-wrap:balance}
-.go{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.go>*{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;border:0;font:600 18px/1.2 Instrument,Arial,sans-serif;letter-spacing:-.025em;text-decoration:none;background:var(--white);color:var(--ink);box-shadow:3px 5px 10px #5c0e0070;cursor:pointer}.go>.k{background:var(--ink);color:var(--white)}.go>*:hover{transform:translate(-1px,-1px)}
-#code{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;gap:44px;padding:clamp(96px,14vh,150px) var(--side) 30px;background:var(--white);z-index:3;box-shadow:0 -8px 34px #5c0e0066}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(28px,5vw,90px);align-items:center;max-width:1360px;width:100%;margin:auto}
-.two h2{margin:0;font-weight:700;font-size:clamp(40px,5.4vw,84px);line-height:.98;letter-spacing:-.05em;text-wrap:balance}.two p{margin:22px 0 0;max-width:31em;font-size:clamp(18px,1.35vw,20px)}
-pre{margin:0;padding:clamp(20px,2.4vw,36px);background:var(--ink);overflow-x:auto;font:500 clamp(13px,1.02vw,15.5px)/1.72 PlexMono,ui-monospace,monospace;letter-spacing:0;color:#f6e6dc;box-shadow:6px 10px 26px #5c0e0055}pre em{font-style:normal;color:#ff9a7b}pre i{font-style:normal;color:#b59a8e}
-footer{max-width:1360px;width:100%;margin:0 auto;font-size:16px;color:#6d5148}footer p{margin:0 0 4px;max-width:84ch}
-@media (max-width:820px),(max-aspect-ratio:115/100){.two{grid-template-columns:minmax(0,1fr)}.top{padding:14px 20px}.top nav{gap:18px;font-size:16px}#end{top:41%}.dashes{gap:4px}.ui{bottom:max(14px,env(safe-area-inset-bottom))}.lead{width:calc(var(--u,1px)*552);top:calc(var(--u,1px)*414)}.lead p{font-size:max(16px,calc(var(--u,1px)*28))}}
+.go{display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:14px}.go>*{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border:0;font:600 18px/1.2 Instrument,Arial,sans-serif;letter-spacing:-.025em;text-decoration:none;background:var(--white);color:var(--ink);box-shadow:3px 5px 10px #5c0e0070;cursor:pointer;transition:transform .2s cubic-bezier(.2,.7,.2,1)}.go>*:hover{transform:translateY(-3px)}
+.go .code{gap:16px;min-height:74px;padding:0 20px;background:var(--ink);color:var(--white);font-weight:700;font-size:24px;letter-spacing:-.045em;text-align:left}.code .m{width:32px;height:32px;color:#ff8f6e}.code small{display:block;margin-top:3px;font-weight:500;font-size:15px;letter-spacing:-.015em;color:#f3cfc0}.code .o{width:20px;height:20px;margin-left:10px}
+.o{transition:transform .2s cubic-bezier(.2,.7,.2,1)}a:hover .o{transform:translate(3px,-3px)}
+.act{display:flex;align-items:center;gap:20px}.act span{white-space:nowrap;font-weight:600;font-size:16px;line-height:1.25;letter-spacing:-.02em}
+@media (max-width:820px),(max-aspect-ratio:115/100){.top{padding:14px 20px}.top nav{gap:18px;font-size:16px}.top b span,.top nav i,.lead .w{display:none}.lead .n{display:block}.act{gap:12px}.act span{font-size:14px}.pill{min-height:52px;gap:10px;padding:0 18px 0 16px;font-size:17px}.go{gap:10px}.go .code{width:min(100%,330px);min-height:66px}.code .o{margin-left:auto}#end{top:41%}.dashes{gap:4px}.ui{bottom:max(14px,env(safe-area-inset-bottom))}.lead{width:calc(var(--u,1px)*552);top:calc(var(--u,1px)*414)}.lead p{font-size:max(16px,calc(var(--u,1px)*28))}}
 @media (prefers-reduced-motion:reduce){#end,.film.over #end{transition:none}}
-html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<header class="top"><b><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><path d="M24.500 19.100A9 9 0 1 1 20.500 8.200" fill="none" stroke="currentColor" stroke-width="5"/><path d="M26.900 11.900L23.600 2.900 17.400 13.500Z" fill="currentColor"/></svg>meshloop</b><nav><a href="#code">Code</a><a href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">GitHub</a></nav></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="loop" viewBox="0 0 32 32"><path d="M24.500 19.100A9 9 0 1 1 20.500 8.200" fill="none" stroke="currentColor" stroke-width="5"/><path d="M26.900 11.900L23.600 2.900 17.400 13.500Z" fill="currentColor"/></symbol><symbol id="route" viewBox="0 0 32 32"><path d="M4 16h8M12 16C18 16 17 6 24 6M12 16h12M12 16c6 0 5 10 12 10" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="26" cy="6" r="4" fill="currentColor"/><circle cx="26" cy="16" r="4" fill="currentColor"/><circle cx="26" cy="26" r="4" fill="currentColor"/></symbol><symbol id="out" viewBox="0 0 20 20"><path d="M5 15L15 5M6.500 5H15v8.500" fill="none" stroke="currentColor" stroke-width="2.600"/></symbol></svg>
+<header class="top"><b><svg class="m" aria-hidden="true"><use href="#loop"/></svg><span>meshloop</span></b><nav><a href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">meshloop<i> code</i><svg class="o" aria-hidden="true"><use href="#out"/></svg></a><a href="https://github.com/Raushan0303/infer-route/tree/agents-gateway">InferRoute<i> code</i><svg class="o" aria-hidden="true"><use href="#out"/></svg></a></nav></header>
 <main id="stage">
   <canvas id="c" aria-hidden="true"></canvas>
   <h1 class="words">meshloop: AI agents that survive a crash.</h1>
-  <div class="lead"><p>If an agent dies halfway through a job, meshloop lets a new one go on from its log. Nothing is paid twice.</p><button class="pill" id="pill" type="button" data-play><svg width="17" height="19" viewBox="0 0 17 19" aria-hidden="true"><path d="M1 1.500v16L16 9.500z" fill="currentColor"/></svg>Watch how it works</button></div>
+  <div class="lead"><p class="w">If an agent dies halfway through a job, meshloop lets a new one go on from its log. Nothing is paid twice.</p><p class="n">A new one goes on from the log.</p><div class="act"><button class="pill" id="pill" type="button" data-play><svg width="17" height="19" viewBox="0 0 17 19" aria-hidden="true"><path d="M1 1.500v16L16 9.500z" fill="currentColor"/></svg>Watch how it works</button><span>Built by<br>Raushan Kumar</span></div></div>
   <button id="wheel" type="button" data-play aria-label="Play the film"></button>
   <p id="cap" aria-live="off"></p>
-  <div id="end"><p>AI agents that survive a crash.</p><div class="go"><a class="k" href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">meshloop on GitHub</a><a class="k" href="https://github.com/Raushan0303/infer-route/tree/agents-gateway">InferRoute on GitHub</a><button id="again" type="button">Watch again</button><button id="back" type="button">See the code</button></div></div>
+  <div id="end"><p>AI agents that survive a crash.</p><div class="go"><a class="code" href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration"><svg class="m" aria-hidden="true"><use href="#loop"/></svg><span>meshloop<small>the agent SDK, on GitHub</small></span><svg class="o" aria-hidden="true"><use href="#out"/></svg></a><a class="code" href="https://github.com/Raushan0303/infer-route/tree/agents-gateway"><svg class="m" aria-hidden="true"><use href="#route"/></svg><span>InferRoute<small>the model gateway, on GitHub</small></span><svg class="o" aria-hidden="true"><use href="#out"/></svg></a><button id="again" type="button">Watch again</button></div></div>
   <button id="x" type="button" aria-label="Close the film"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
   <div class="ui"><button id="pp" type="button" aria-label="Pause"><svg class="a" viewBox="0 0 24 24"><path d="M6 3.500v17L20 12z"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button><div class="dashes" id="dashes"><input id="bar" type="range" min="0" max="90" step="0.05" value="0" aria-label="Where in the film"></div></div>
   <audio id="voice" src="/meshloop/film.m4a" preload="none"></audio>
 </main>
-<section id="code">
-  <div class="two">
-    <div><h2>Same id. Same log.</h2><p>If the process dies, call it again with the same run id. Steps in the log are read back, never done again. If nobody can know whether a payment went through, the run waits for a person.</p></div>
-<pre><em>from</em> meshloop <em>import</em> Agent, JsonlJournal, tool
-
-<em>@tool</em>(side_effect=True)
-<em>def</em> charge_card(customer: str, amount_usd: float) -> str:
-    """Charge a customer's card."""
-    <em>return</em> bank.charge(customer, amount_usd)
-
-agent = Agent(
-    "groq/llama-3.3-70b-versatile",
-    tools=[charge_card],
-    journal=JsonlJournal("runs"),
-)
-agent.run("Pay invoice 1042.", run_id="invoice-1042")
-
-<i># the process died? a new one goes on from the log</i>
-result = agent.run(run_id="invoice-1042")
-result.stop_reason  <i># "outcome_unknown": ask a person</i></pre>
-  </div>
-  <footer><p>Built by Raushan Kumar. AI agents wrote most of the code; the questions, the choices and the proof are mine. meshloop is pre-alpha. The story is a real run, killed on purpose.</p><p>The project's first version, built on Temporal, is <a href="/agentmesh-v1">still here</a>.</p></footer>
-</section>
 <script src="/meshloop/paper.js" defer></script><script src="/meshloop/times.js" defer></script><script src="/meshloop/film.js" defer></script>
 </body></html>
