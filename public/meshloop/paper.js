@@ -71,9 +71,9 @@ window.paper = (() => {
   const coin = (r, t = "$", dark) => once(`coin${r}${t}${dark}`, () => new Bit([-r, -r, 2 * r, 2 * r], [[ring(0, 0, r), dark ? C.white : C.ink], [ring(0, 0, r * .87), dark ? C.ink : C.white], [ring(0, 0, r * .74), dark ? C.white : C.ink, { line: r * .025 }], print(t, r * 1.12, -r * .02, r * .39, { col: dark ? C.white : C.ink })], Math.min(14, 5 + r * .05)));
   /** a turning coin has an edge */
   function turn(g, r, x, y, a, sides = ["$", "$"], tilt = 0) { const c = Math.cos(a), th = r * .1 * Math.sin(a); once("edge" + r, () => new Bit([-r, -r, 2 * r, 2 * r], [[ring(0, 0, r), C.ink]], 9)).draw(g, x + th, y, tilt, Math.max(.05, Math.abs(c)), 1); coin(r, sides[c < 0 ? 1 : 0], c < 0 && sides[0] !== sides[1]).draw(g, x, y, tilt, Math.max(.02, Math.abs(c)), 1); }
-  const STEPS = ["read the bill", "find 49 USD", "ask the model", "it says: pay"];
+  const STEPS = ["run_started", "model_requested", "model_responded", "tool_finished"];
   const sheet = () => once("sheet", () => new Bit([-230, -300, 460, 600], [[sv("M-230-300H230V286l-24 12-28-9-31 11-27-12-33 11-29-10-31 11-28-12-30 12-29-11-31 10-27-12-32 12-28-10-32 9-20-8Z"), C.white], print("log", 40, -196, -236, { left: 1 }), [sv("M-196-206H196"), C.ink, { line: 5, cap: "butt" }]], 11, 1.2));
-  const line = (i) => once("line" + i, () => new Bit([-200, -34, 330, 48], [print(STEPS[i] || "pay 49 USD", 44, -196, 0, { left: 1 })], 0, 1.2));
+  const line = (i) => once("line" + i, () => new Bit([-200, -34, 330, 48], [print(STEPS[i] || "tool_started", 40, -196, 0, { left: 1 })], 0, 1.2));
   const tick = (z = 1) => once("tick" + z, () => new Bit([-24, -24, 48, 48], [[ring(0, 0, 23), C.ink], [sv("M-11 1l8 8 14-16"), C.white, { line: 6.5 }]], 3, z));
   const hole = () => once("hole", () => new Bit([-24, -24, 48, 48], [[ring(0, 0, 21), C.hot, { line: 5 }]], 0, 1.2));
   /** the log: how many lines are written (a part of one is half written), how many are done, how far the last one is stamped */
