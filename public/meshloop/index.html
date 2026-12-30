@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>meshloop: AI agents that survive a crash</title>
-<meta name="description" content="A robot is paying a bill, and it dies. Did it pay? meshloop is a Python SDK for AI agents that survive a crash; InferRoute is the gateway to its models.">
+<meta name="description" content="meshloop is a Python SDK for AI agents that survive a crash; InferRoute is the gateway to their models. Watch how they work.">
 <meta property="og:title" content="meshloop: AI agents that survive a crash">
 <meta property="og:description" content="A robot is paying a bill, and it dies. Did it pay?">
 <meta property="og:image" content="https://uiagent-sigma.vercel.app/meshloop/card.jpg">
@@ -16,38 +16,50 @@
 @font-face{font-family:Instrument;font-weight:500 700;src:url(/meshloop/fonts/InstrumentSans.woff2) format("woff2");font-display:swap}
 @font-face{font-family:PlexMono;font-weight:500;src:url(/meshloop/fonts/IBMPlexMono-Medium.woff) format("woff");font-display:swap}
 :root{--ink:#1b1311;--white:#fffaf3;--side:clamp(20px,4vw,58px)}
-*{box-sizing:border-box}html{background:#ff9d7e;color:var(--ink);-webkit-text-size-adjust:100%}html.touch{scroll-snap-type:y mandatory}
+*{box-sizing:border-box}html{background:#ff9d7e;color:var(--ink);-webkit-text-size-adjust:100%}
 body{margin:0;font:500 19px/1.45 Instrument,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.012em}
 a{color:inherit}:focus-visible{outline:3px solid currentColor;outline-offset:4px;border-radius:4px}
-#deck{position:relative}.snap{position:absolute;left:0;width:1px;height:100svh;scroll-snap-align:start;scroll-snap-stop:always;pointer-events:none;visibility:hidden}
-.top{position:fixed;z-index:20;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:20px var(--side);transition:color .5s}.dark .top{color:var(--white)}
+.top{position:absolute;z-index:20;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:20px var(--side);transition:color .5s}
 .top b{display:flex;align-items:center;gap:8px;font-weight:700;font-size:23px;letter-spacing:-.045em}.top nav{display:flex;gap:26px;font-weight:600;font-size:17px}.top a{text-decoration:none;padding:8px 0}.top nav a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
-#stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:linear-gradient(135deg,#ffb8a0,#ff8f6e)}#c{position:absolute;inset:0;width:100%;height:100%;display:block}
-#rest{height:1200vh;height:1200svh}
+#stage{position:relative;height:100vh;height:100svh;overflow:hidden;background:linear-gradient(135deg,#ffb8a0,#ff8f6e)}#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .words{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#play{position:absolute;z-index:3;right:var(--side);bottom:22px;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--white);box-shadow:2px 4px 9px #5c0e0080;cursor:pointer}#play svg{display:block;margin:auto}#play .b,#play.on .a{display:none}#play.on .b{display:block}#play:active{transform:scale(.92)}
-#end{position:absolute;z-index:4;left:0;right:0;top:37%;display:flex;flex-direction:column;align-items:center;gap:26px;padding:0 24px;text-align:center;opacity:0;visibility:hidden;transform:translateY(16px);transition:opacity .3s,transform .3s,visibility 0s .3s}#end.on{opacity:1;visibility:visible;transform:none;transition:opacity .5s .55s,transform .7s cubic-bezier(.2,.7,.2,1) .55s,visibility 0s .55s}
+.lead{position:absolute;z-index:2;left:var(--x0,58px);top:calc(var(--u,1px)*512);width:calc(var(--u,1px)*640);opacity:0;transition:opacity .4s}.ready .lead{opacity:1}
+.lead p{margin:0 0 calc(var(--u,1px)*26);font-weight:600;font-size:max(17px,calc(var(--u,1px)*25));line-height:1.32;letter-spacing:-.03em;text-wrap:pretty}
+.pill{display:inline-flex;align-items:center;gap:12px;min-height:56px;padding:0 26px 0 22px;border:0;font:700 19px/1 Instrument,Arial,sans-serif;letter-spacing:-.03em;background:var(--ink);color:var(--white);box-shadow:3px 5px 10px #5c0e0070;cursor:pointer}.pill:hover{transform:translate(-1px,-1px)}.pill:active{transform:translate(1px,2px)}
+#wheel{position:absolute;z-index:2;left:var(--wx);top:var(--wy);width:calc(var(--wr)*2);height:calc(var(--wr)*2);margin:calc(var(--wr)*-1) 0 0 calc(var(--wr)*-1);padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.film{overflow:hidden}.film #stage{position:fixed;inset:0;z-index:40;height:100vh;height:100dvh;cursor:default}.film .lead,.film #wheel,.film .top{visibility:hidden}.film.idle #stage{cursor:none}
+.ui{position:absolute;z-index:5;left:var(--side);right:var(--side);bottom:max(4px,env(safe-area-inset-bottom));display:none;align-items:center;gap:10px;height:48px;color:var(--white);transition:opacity .5s}.film .ui{display:flex}.idle .ui{opacity:.6}
+#pp,#x{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:var(--white);cursor:pointer}#pp{margin-left:-12px}#pp svg{width:24px;height:24px;fill:currentColor}#pp .b,.running #pp .a{display:none}.running #pp .b{display:block}
+.dashes{position:relative;flex:1;height:44px;display:flex;align-items:center;gap:6px}.dashes i{flex:1;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--white) var(--f,0%),#fffaf359 var(--f,0%))}
+#bar{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.dashes:focus-within:has(:focus-visible){outline:2px solid var(--white);outline-offset:-8px;border-radius:4px}
+#x{position:absolute;z-index:5;top:14px;right:calc(var(--side) - 12px);display:none;color:var(--ink);opacity:.55;transition:opacity .5s,color .5s}.dark #x{color:var(--white)}#x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}.film #x{display:grid}#x:hover{opacity:1}.idle #x{opacity:0}
+#cap{position:absolute;z-index:4;left:50%;bottom:72px;max-width:min(92vw,46em);width:max-content;transform:translateX(-50%);margin:0;padding:7px 14px;background:#1b1311e6;color:var(--white);font-weight:500;font-size:clamp(16px,1.5vw,21px);line-height:1.35;text-align:center;display:none}.film.cc #cap:not(:empty){display:block}
+#end{position:absolute;z-index:4;left:0;right:0;top:40.5%;display:flex;flex-direction:column;align-items:center;gap:22px;padding:0 24px;text-align:center;opacity:0;visibility:hidden;transform:translateY(16px);transition:opacity .3s,transform .3s,visibility 0s .3s}.film.over #end{opacity:1;visibility:visible;transform:none;transition:opacity .5s,transform .7s cubic-bezier(.2,.7,.2,1),visibility 0s}
 #end p{margin:0;font-weight:700;font-size:clamp(21px,2.1vw,32px);line-height:1.2;letter-spacing:-.04em;text-wrap:balance}
-.go{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.go a{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;font-weight:600;font-size:18px;letter-spacing:-.025em;text-decoration:none;background:var(--ink);color:var(--white);box-shadow:3px 5px 10px #5c0e0070}.go a+a{background:var(--white);color:var(--ink)}.go a:hover{transform:translate(-1px,-1px)}.go a:active{transform:translate(1px,2px);box-shadow:1px 2px 4px #5c0e0070}
-#code{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;gap:44px;padding:clamp(96px,14vh,150px) var(--side) 30px;background:var(--white);box-shadow:0 -8px 34px #5c0e0066}
+.go{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.go>*{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;border:0;font:600 18px/1.2 Instrument,Arial,sans-serif;letter-spacing:-.025em;text-decoration:none;background:var(--white);color:var(--ink);box-shadow:3px 5px 10px #5c0e0070;cursor:pointer}.go>.k{background:var(--ink);color:var(--white)}.go>*:hover{transform:translate(-1px,-1px)}
+#code{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;gap:44px;padding:clamp(96px,14vh,150px) var(--side) 30px;background:var(--white);z-index:3;box-shadow:0 -8px 34px #5c0e0066}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(28px,5vw,90px);align-items:center;max-width:1360px;width:100%;margin:auto}
 .two h2{margin:0;font-weight:700;font-size:clamp(40px,5.4vw,84px);line-height:.98;letter-spacing:-.05em;text-wrap:balance}.two p{margin:22px 0 0;max-width:31em;font-size:clamp(18px,1.35vw,20px)}
 pre{margin:0;padding:clamp(20px,2.4vw,36px);background:var(--ink);overflow-x:auto;font:500 clamp(13px,1.02vw,15.5px)/1.72 PlexMono,ui-monospace,monospace;letter-spacing:0;color:#f6e6dc;box-shadow:6px 10px 26px #5c0e0055}pre em{font-style:normal;color:#ff9a7b}pre i{font-style:normal;color:#b59a8e}
 footer{max-width:1360px;width:100%;margin:0 auto;font-size:16px;color:#6d5148}footer p{margin:0 0 4px;max-width:84ch}
-@media (max-width:820px),(max-aspect-ratio:115/100){.two{grid-template-columns:minmax(0,1fr)}.top{padding:14px 20px}.top nav{gap:18px;font-size:16px}#end{top:35%}}
-@media (prefers-reduced-motion:reduce){#end,#end.on{transition:none}}
+@media (max-width:820px),(max-aspect-ratio:115/100){.two{grid-template-columns:minmax(0,1fr)}.top{padding:14px 20px}.top nav{gap:18px;font-size:16px}#end{top:41%}.dashes{gap:4px}.ui{bottom:max(14px,env(safe-area-inset-bottom))}.lead{width:calc(var(--u,1px)*552);top:calc(var(--u,1px)*414)}.lead p{font-size:max(16px,calc(var(--u,1px)*28))}}
+@media (prefers-reduced-motion:reduce){#end,.film.over #end{transition:none}}
+html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<header class="top"><b><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><path d="M24.500 19.100A9 9 0 1 1 20.500 8.200" fill="none" stroke="currentColor" stroke-width="5"/><path d="M26.900 11.900L23.600 2.900 17.400 13.500Z" fill="currentColor"/></svg>meshloop</b><nav><a href="#code" data-sheet="13">Code</a><a href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">GitHub</a></nav></header>
-<div id="deck">
+<header class="top"><b><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><path d="M24.500 19.100A9 9 0 1 1 20.500 8.200" fill="none" stroke="currentColor" stroke-width="5"/><path d="M26.900 11.900L23.600 2.900 17.400 13.500Z" fill="currentColor"/></svg>meshloop</b><nav><a href="#code">Code</a><a href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">GitHub</a></nav></header>
 <main id="stage">
   <canvas id="c" aria-hidden="true"></canvas>
-  <div class="words"><h1>meshloop: AI agents that survive a crash</h1><p>Did it pay?</p><p>An AI agent was paying a bill.</p><p>It wrote down every step first.</p><p>Halfway through the payment, it died.</p><p>Did the money go? Nobody knew.</p><p>A new agent opened its log.</p><p>It skipped what was already done.</p><p>It did not guess. It asked a human.</p><p>The bill was paid once.</p><p>9,600 tests. They kill it. It gets up.</p><p>505 bugs planted. 505 caught.</p><p>1,000 ask. One dollar left. 100 get in. InferRoute let in exactly what the dollar could pay for.</p></div>
-  <div id="end"><p>AI agents that survive a crash.</p><div class="go"><a href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">meshloop on GitHub</a><a href="https://github.com/Raushan0303/infer-route/tree/agents-gateway">InferRoute on GitHub</a></div></div>
-  <button id="play" type="button" aria-label="Play the story"><svg class="a" width="20" height="20" viewBox="0 0 26 26"><path d="M6 3.5v19L22.500 13z" fill="currentColor"/></svg><svg class="b" width="20" height="20" viewBox="0 0 26 26"><path d="M6 4h5v18H6zM15 4h5v18h-5z" fill="currentColor"/></svg></button>
+  <h1 class="words">meshloop: AI agents that survive a crash.</h1>
+  <div class="lead"><p>If an agent dies halfway through a job, meshloop lets a new one go on from its log. Nothing is paid twice.</p><button class="pill" id="pill" type="button" data-play><svg width="17" height="19" viewBox="0 0 17 19" aria-hidden="true"><path d="M1 1.500v16L16 9.500z" fill="currentColor"/></svg>Watch how it works</button></div>
+  <button id="wheel" type="button" data-play aria-label="Play the film"></button>
+  <p id="cap" aria-live="off"></p>
+  <div id="end"><p>AI agents that survive a crash.</p><div class="go"><a class="k" href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">meshloop on GitHub</a><a class="k" href="https://github.com/Raushan0303/infer-route/tree/agents-gateway">InferRoute on GitHub</a><button id="again" type="button">Watch again</button><button id="back" type="button">See the code</button></div></div>
+  <button id="x" type="button" aria-label="Close the film"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <div class="ui"><button id="pp" type="button" aria-label="Pause"><svg class="a" viewBox="0 0 24 24"><path d="M6 3.500v17L20 12z"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button><div class="dashes" id="dashes"><input id="bar" type="range" min="0" max="90" step="0.05" value="0" aria-label="Where in the film"></div></div>
+  <audio id="voice" src="/meshloop/film.m4a" preload="none"></audio>
 </main>
-<div id="rest"></div>
 <section id="code">
   <div class="two">
     <div><h2>Same id. Same log.</h2><p>If the process dies, call it again with the same run id. Steps in the log are read back, never done again. If nobody can know whether a payment went through, the run waits for a person.</p></div>
@@ -71,6 +83,5 @@ result.stop_reason  <i># "outcome_unknown": ask a person</i></pre>
   </div>
   <footer><p>Built by Raushan Kumar. AI agents wrote most of the code; the questions, the choices and the proof are mine. meshloop is pre-alpha. The story is a real run, killed on purpose.</p><p>The project's first version, built on Temporal, is <a href="/agentmesh-v1">still here</a>.</p></footer>
 </section>
-</div>
-<script src="/meshloop/paper.js" defer></script><script src="/meshloop/story.js" defer></script>
+<script src="/meshloop/paper.js" defer></script><script src="/meshloop/times.js" defer></script><script src="/meshloop/film.js" defer></script>
 </body></html>

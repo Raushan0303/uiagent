@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-/* The front page is public/meshloop: a story in cut paper, one scroll a scene, plain HTML with no framework. Links that were given out
+/* The front page is public/meshloop: a sentence, a film in cut paper drawn live, and the code: plain HTML with no framework. Links that were given out
    for the old page (/architecture) open it too. The first version of the project is at /agentmesh-v1. */
 const nextConfig: NextConfig = {
   async rewrites() {
