@@ -11,7 +11,10 @@ const nextConfig: NextConfig = {
     };
   },
   async headers() {
-    return ["f", "fonts"].map((d) => ({ source: `/meshloop/${d}/:path*`, headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] }));
+    return [
+      ...["f", "fonts"].map((d) => ({ source: `/meshloop/${d}/:path*`, headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] })),
+      { source: "/meshloop/w/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+    ];
   },
 };
 

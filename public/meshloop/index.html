@@ -23,13 +23,14 @@ a{color:inherit}:focus-visible{outline:2px solid var(--glow);outline-offset:4px}
 .top{position:absolute;z-index:5;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:16px clamp(18px,3.2vw,48px);text-shadow:0 1px 12px #000a}
 .top b{font-weight:600;font-size:21px}.top nav{display:flex;gap:22px;font-size:17px}.top a{text-decoration:none;padding:8px 0}.top nav a:hover{text-decoration:underline;text-underline-offset:5px}
 #film{position:relative}
-.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--night)}
-canvas{position:absolute;inset:0 0 var(--band);width:100%;height:calc(100% - var(--band));display:block}
-.stage:after{content:"";position:absolute;left:0;right:0;bottom:calc(var(--band) - 1px);height:90px;background:linear-gradient(transparent,var(--night));pointer-events:none}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.stage{background:var(--night) url(/meshloop/first.webp) 50% 30%/cover no-repeat}@media (max-aspect-ratio:1/1){.stage{background-image:url(/meshloop/first-tall.webp)}}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .5s}#c.on{opacity:1}
+.stage:after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--band)*1.55);background:linear-gradient(#0b0a1000,#0b0a10b8 42%,#0b0a10e6 70%,#0b0a10f5);pointer-events:none}
 .band{position:absolute;z-index:2;left:0;right:0;bottom:0;height:var(--band);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,5vw,84px);padding:8px clamp(18px,3.2vw,48px) 26px}
 .say{position:relative}
-.say>div{position:absolute;inset:0;opacity:0;transform:translateY(14px);transition:opacity .28s,transform .28s;visibility:hidden}
-.say>div.on{opacity:1;transform:none;visibility:visible}
+.say>div{position:absolute;inset:0;opacity:0;transform:translateY(14px);transition:opacity .45s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s .45s;visibility:hidden}
+.say>div.on{opacity:1;transform:none;visibility:visible;transition-delay:.12s,.12s,0s}
 h1,h2{margin:0;font-weight:600;line-height:1.06;letter-spacing:-.012em;text-wrap:balance}
 .say h1,.say h2{font-size:clamp(29px,3.7vw,56px);max-width:17em}
 .say p{margin:12px 0 0;max-width:46ch;font-size:clamp(17px,1.35vw,21px);line-height:1.42;color:#d8cdcb}
@@ -42,10 +43,16 @@ h1,h2{margin:0;font-weight:600;line-height:1.06;letter-spacing:-.012em;text-wrap
 .bar{position:absolute;z-index:4;left:0;bottom:0;height:3px;width:100%;background:var(--glow);transform-origin:0 50%;transform:scaleX(0)}
 main{max-width:1180px;margin:0 auto;padding:clamp(70px,11vw,150px) clamp(18px,3.2vw,48px) 60px}
 main h2{font-size:clamp(34px,4.6vw,66px);max-width:15em}
-.proof{margin:clamp(34px,5vw,64px) 0 clamp(80px,11vw,150px);padding:0;list-style:none}
-.proof li{display:grid;grid-template-columns:minmax(0,4.4fr) minmax(0,7fr);gap:clamp(14px,3vw,44px);align-items:center;margin:0 0 6px;padding:clamp(18px,2.4vw,30px) clamp(18px,3vw,40px);background:linear-gradient(180deg,#1e1b24,var(--slab));border-bottom:3px solid #050408}
-.proof li:nth-child(2){margin-left:clamp(0px,2vw,26px);margin-right:clamp(0px,2vw,26px)}.proof li:nth-child(3){margin-left:clamp(0px,4vw,52px);margin-right:clamp(0px,4vw,52px)}
-.proof b{font-weight:600;font-size:clamp(34px,4.6vw,62px);line-height:1;color:var(--glow);text-shadow:0 0 26px #ffb06a55}.proof span{font-size:clamp(17px,1.5vw,21px);line-height:1.42;color:#ddd2d0}
+.cards{padding:0 clamp(10px,1.6vw,24px) clamp(40px,6vw,90px)}
+.card{position:sticky;top:clamp(10px,2.4vh,24px);height:calc(100vh - 2*clamp(10px,2.4vh,24px));height:calc(100svh - 2*clamp(10px,2.4vh,24px));margin:0 0 clamp(20px,5vh,56px);border-radius:26px;overflow:hidden;color:#1d1522;box-shadow:0 -14px 50px #0009;isolation:isolate}
+.card canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:-1}
+.card div{padding:clamp(22px,3.4vw,54px);max-width:min(43em,92%)}
+.card b{display:block;font-weight:600;font-size:clamp(58px,9.4vw,150px);line-height:.92;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.card h3{margin:12px 0 0;font-weight:600;font-size:clamp(23px,2.5vw,38px);line-height:1.14;letter-spacing:-.01em;max-width:17em;text-wrap:balance}
+.card p{margin:10px 0 0;font-size:clamp(16px,1.25vw,19px);line-height:1.4;max-width:31em}
+@media (max-aspect-ratio:1/1){.card{height:min(calc(100svh - 24px),178vw)}}
+.card.night{color:#fff3e2}.was{position:relative;display:inline-block}.was:after{content:"";position:absolute;left:-3%;right:-3%;top:52%;height:.07em;background:#d8433b;transform:scaleX(0);transform-origin:0 50%;transition:transform .5s cubic-bezier(.3,.7,.2,1)}
+.is{display:inline-block;margin-left:.28em;opacity:0;transform:translateY(.2em) scale(.8);transition:opacity .35s .3s,transform .6s cubic-bezier(.2,1.5,.4,1) .3s}.fixed .was:after{transform:none}.fixed .is{opacity:1;transform:none}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.42fr);gap:clamp(28px,4vw,64px);align-items:center;margin-bottom:clamp(80px,11vw,150px)}
 .two p{color:#d8cdcb;max-width:44ch;font-size:19px}
 pre{margin:0;padding:clamp(18px,2.4vw,30px);background:var(--slab);border-bottom:3px solid #050408;overflow-x:auto;font:500 clamp(13px,1.05vw,15.5px)/1.7 PlexMono,ui-monospace,monospace;color:#d9ced0}pre em{font-style:normal;color:var(--glow)}pre i{font-style:normal;color:#978b92}
@@ -62,17 +69,18 @@ footer{max-width:1180px;margin:0 auto;padding:34px clamp(18px,3.2vw,48px) 60px;c
     <header class="top"><b>meshloop</b><nav><a href="#proof">Proof</a><a href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">GitHub</a></nav></header>
     <canvas id="c" role="img" aria-label="A robot walks a road of slabs. Each slab is one step from the log of a real run."></canvas>
     <div class="cue" id="cue">Scroll <i>↓</i></div>
-    <div class="band"><div class="say" id="say"></div><div class="log" aria-hidden="true"><ol id="log"></ol></div></div>
+    <div class="band" id="band"><div class="say" id="say"></div><div class="log" aria-hidden="true"><ol id="log"></ol></div></div>
     <div class="bar" id="bar"></div>
   </div>
 </section>
-<main id="proof">
-  <h2>We crashed it at every write, on purpose.</h2>
-  <ul class="proof">
-    <li><b>9,600+ tests</b><span>One of them stops a run at every single write to its log, then checks that nothing already done is done again.</span></li>
-    <li><b>457 of 457</b><span>Bugs planted in the code on purpose. The tests caught every one.</span></li>
-    <li><b>100 of 1,000</b><span>Requests that InferRoute let in when all of them came at once and one dollar was left. Not a cent more was spent.</span></li>
-  </ul>
+<section class="cards" id="proof" aria-label="What was measured">
+  <article class="card" data-scene="once" data-sky="#ffd9c4,#f2a59a" data-still="12"><canvas aria-hidden="true"></canvas><div><b>Paid 1 time</b><h3>It died in the middle of a payment. The bill was still paid once.</h3><p>A real run, killed with signal 9. The next process read the log, asked a person, and went on.</p></div></article>
+  <article class="card" data-scene="cuts" data-sky="#c9efe0,#7fc7b8" data-still="1.5"><canvas aria-hidden="true"></canvas><div><b><span data-to="9600">9,600</span>+</b><h3>tests. One of them cuts the run at every single write.</h3><p>Then it starts again and checks that nothing already done is done twice.</p></div></article>
+  <article class="card" data-scene="bugs" data-sky="#fff0c2,#f7cf72" data-still="20"><canvas aria-hidden="true"></canvas><div><b><span data-to="505">505</span> of 505</b><h3>bugs, planted in the code on purpose. The tests caught every one.</h3><p>If a planted bug gets through, the test is too weak, so the test is fixed.</p></div></article>
+  <article class="card night" data-scene="dollar" data-sky="#2a2350,#1b1636" data-still="5"><canvas aria-hidden="true"></canvas><div><b><span data-to="100">100</span> in</b><h3>1,000 requests at once, one dollar left. InferRoute let in 100.</h3><p>The other 900 heard no. Not one cent more was spent.</p></div></article>
+  <article class="card" data-scene="fair" data-sky="#dcecf8,#a9cbe8" data-still="7"><canvas aria-hidden="true"></canvas><div><b><span class="was">96%</span><span class="is">0%</span></b><h3>of a quiet customer's calls were refused because of a loud one. Now none are.</h3><p>Measured in a load test. Each customer has a limit of their own, so one cannot fill the gate for everyone.</p></div></article>
+</section>
+<main>
   <div class="two">
     <div><h2>Same run id. Same log.</h2><p>Start a run with a journal. If the process dies, call it again with the same id. Steps in the log are read back, never done again. If nobody can know whether a payment went through, the run waits for a person.</p>
       <div class="go"><a href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">meshloop on GitHub</a><a href="https://github.com/Raushan0303/infer-route/tree/agents-gateway">InferRoute on GitHub</a></div></div>
@@ -97,5 +105,5 @@ result.stop_reason  <i># "outcome_unknown": ask a person</i></pre>
 </main>
 <footer><p>Built by Raushan Kumar. AI agents wrote most of the code; the questions, the choices and the proof are mine. meshloop is pre-alpha.</p><p>The log on this page is from a real run, killed with signal 9. The 3D world is made with Three.js. Robot model: Apptronik Apollo, from MuJoCo Menagerie (Apache License 2.0), modified. The project's first version, built on Temporal, is <a href="/agentmesh-v1">still here</a>.</p></footer>
 <noscript><style>#film{display:none}</style></noscript>
-<script src="/meshloop/page.js" defer></script>
+<script src="/meshloop/page.js" defer></script><script src="/meshloop/paper.js" defer></script>
 </body></html>

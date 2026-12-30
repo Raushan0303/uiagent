@@ -1,0 +1,3 @@
+# build, then stills: go.sh <w> <h> shot:frame ...
+cd "$(dirname "$0")"; npx esbuild world.js --bundle --minify --format=iife --target=es2022 --outfile=../public/meshloop/world.js --log-level=error || exit 1
+${PY:-python3} test/shot.py "${OUT:-/tmp/meshloop-live-}" "$@" 2>&1 | tail -40
