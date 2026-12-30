@@ -18,70 +18,72 @@
   /** the paper hand plays by itself until somebody else does */
   const hand = (g, x, y, t, s) => { if (t < 0 || t > 1.5) return; const a = t < .6 ? out(t / .6) : 1 - io(seg(t, .85, 1.5)); poker().draw(g, x + (1 - a) * 900 + 14 * (1 - seg(t, .5, .62)), y + (1 - a) * 120, .1, s); };
 
-  /* ---- 1: crash them. Every robot has one job: pay a bill, send a mail, reach the flag. Both roads get the same crash at the same place ---- */
-  const PAY = 0, MAIL = 1, LONG = 1.05, DONE = .55;   // a call takes LONG seconds; at DONE of it the other side has done it, but the robot does not know yet
+  /* ---- 1: crash them. Two robots, one bill of 20 dollars each: pay it, send the receipt, reach the flag. A crash hits both at the same moment ---- */
+  const PAY = 0, MAIL = 1, LONG = 1.3, DONE = .55, BILL = 20;   // a call takes LONG seconds; at DONE of it the other side has done it, but the robot does not know yet
+  const bubble = (t, col = C.white) => once("bu" + t + col, () => { const l = t.split("|"), w = Math.max(...l.map((a) => a.length)) * 14.6 + 44, h = 22 + l.length * 36, b = new Bit([-w / 2, -h / 2, w, h], [[box(-w / 2, -h / 2, w, h, 12), col], ...l.map((a, i) => print(a, 30, 0, -h / 2 + 41 + i * 36, { col: col === C.white ? C.ink : C.white }))], 6, 1.1); b.w = w; return b; });
   const crash = {
-    it: null, seen: "", idle: -1.2, poke: null, fx: new Things(), roads: [], ids: 0,
+    seen: "", idle: 0, poke: null, fx: new Things(), roads: [], over: 0, shown: false, touched: false,
     size(V) {
-      if (this.seen === V.W + "|" + V.H) return; this.seen = V.W + "|" + V.H; const w = V.wide, n = w ? Math.round(clamp(V.W / 118, 9, 15)) : 7;
-      this.V = V; this.s = w ? .37 : .38; this.h = w ? .53 : .46; this.at = w ? [V.W * .385, V.W * .645] : [V.W * .4, V.W * .7]; this.end = V.W * (w ? .9 : .925); this.y = w ? [V.H * .575, V.H * .905] : [V.H * .575, V.H * .9];
-      this.roads = [0, 1].map((smart) => { const r = { smart, y: this.y[smart], jobs: [], paid: new Map(), mailed: new Map(), twice: 0, asked: 0 }; for (let i = 0; i < n; i++) { const j = this.job(r, i); j.st = "walk"; j.x = (i + .3 + rnd(i, 7) * .4) / n * V.W; for (const k of [PAY, MAIL]) if (j.x > this.stop(j, k)) { j.log[k] = 2; this.book(r, k).set(j.id, new Set(["first"])); } r.jobs.push(j); } return r; });
-      this.fx.all.length = 0;
+      if (this.seen === V.W + "|" + V.H) return; this.seen = V.W + "|" + V.H; const w = V.wide; this.V = V; this.s = w ? .43 : .4; this.h = w ? .53 : .46; this.at = w ? [V.W * .47, V.W * .71] : [V.W * .43, V.W * .73]; this.end = V.W * (w ? .92 : .93); this.y = [V.H * .575, V.H * (w ? .905 : .9)]; this.round();
     },
-    job(r, i) { return { id: ++this.ids, i, lane: i % 3, off: any(-1, 1), v: any(.92, 1.1), dark: i % 2, st: "wait", t: any(0, 1.6), x: -70, walk: Math.random() * 2, log: [0, 0], tries: 0, wrong: 0 }; },
-    stop(j, k) { return this.at[k] - (this.V.wide ? 138 : 66) + j.off * (this.V.wide ? 44 : 22); },
-    book(r, k) { return k ? r.mailed : r.paid; },
-    /** the other side of a call: it knows a key, and drops what it has seen. A mailbox knows no keys. */
-    send(r, j, k) {
-      const book = this.book(r, k), had = book.get(j.id) || new Set(), key = k === MAIL ? "mail" + had.size : r.smart ? "first" : "try" + j.tries, x = this.at[k], y = r.y - (k ? 372 : 430) * this.h;
-      if (had.has(key)) return this.fx.add(1, (g, t) => tick(1.4).draw(g, x, y - 20 * out(clamp(t * 2)), 0, spring(t * 1.6) * (1 - seg(t, .8, 1))));   // the same key: it counts once
-      had.add(key); book.set(j.id, had); if (had.size > 1) { r.twice++; j.wrong++; const me = r.sign = {}; this.fx.add(1.3, (g, t) => me === r.sign && tag(k ? "mailed again" : "paid again", "#a92508").draw(g, x, y - 26 * out(clamp(t * 1.6)), -.05, spring(t * 1.5) * (1 - seg(t, 1.1, 1.3)) * .9)); }
+    /** a new bill for both */
+    round() { this.over = 0; this.shown = false; this.fx.all.length = 0; this.roads = [0, 1].map((smart) => ({ smart, y: this.y[smart], paid: 0, keys: new Set(), mails: 0, say: null, x: this.V.wide ? 60 : 30, st: "walk", t: 0, walk: smart, log: [0, 0], tries: 0, dark: 0 })); },
+    stop(k) { return this.at[k] - (this.V.wide ? 150 : 84); },
+    tell(r, text, long = 2.6, col) { r.say = { text, t: 0, long, col }; },
+    /** the other side of a call. The bank knows a key, and drops what it has seen. A mailbox knows no keys. */
+    send(r, k) {
+      const x = this.at[k], y = r.y - (k ? 372 : 430) * this.h; if (k) { r.mails++; return; } const key = r.smart ? "bill" : "try" + r.tries;
+      if (r.keys.has(key)) return this.tell(r, "Paid already.|Counted once.");
+      r.keys.add(key); r.paid++; if (r.paid > 1) this.fx.add(1.7, (g, t) => tag("paid again", "#a92508").draw(g, x, y - 30 - 26 * out(clamp(t * 1.6)), -.05, spring(t * 1.5) * (1 - seg(t, 1.5, 1.7))));
     },
-    start(r, j, k) { j.st = "act"; j.k = k; j.t = 0; j.sent = false; j.log[k] = 1; const x = j.x + 44, y = r.y - 250 * this.s, tx = this.at[k], ty = r.y - (k ? 226 : 150) * this.h, bit = k ? letter("mail") : coin(26), z = k ? .42 : 1; this.fx.add(LONG * DONE, (g, t, q) => { if (j.st === "act") bit.draw(g, mix(x, tx, io(q)), mix(y, ty, q) - Math.sin(q * Math.PI) * 46, (k ? .2 : 3) * q, z * (1 - .4 * q * q)); }); },
-    fall(r, j) {
-      if (j.st === "wait" || j.st === "down") return; const x = j.x, s = this.s, d = j.dark, y = r.y + this.lane(j); j.st = "down"; j.t = 0; j.dark = 1 - d; j.asks = false;
-      this.fx.add(1.15, (g, t) => { const f = Math.min(1, t / .34), z = s * (1 - io(seg(t, .9, 1.15))); robot(g, x - 16 * f, y - Math.sin(f * Math.PI) * 34 - 6 * f, Math.max(.001, z), { dark: d, r: -1.45 * f * f, pivot: 0, face: "dead", key: null, arm: [1.7, .3], arm2: [1.2, .2] }); });
-      if (!r.smart) { const y0 = r.y - 160 * s; this.fx.add(.75, (g, t, q) => slip().draw(g, mix(x, -50, io(q)), y0 - Math.sin(q * Math.PI) * 120, -q * 5, .8), .45); }   // no log: the job goes back to the start
+    start(r, k) { r.st = "act"; r.k = k; r.t = 0; r.sent = false; r.log[k] = 1; r.say = null; const x = r.x + 56, y = r.y - 250 * this.s, tx = this.at[k], ty = r.y - (k ? 226 : 150) * this.h, bit = k ? letter("mail") : coin(34), z = k ? .52 : 1; this.fx.add(LONG * DONE, (g, t, q) => { if (r.st === "act") bit.draw(g, mix(x, tx, io(q)), mix(y, ty, q) - Math.sin(q * Math.PI) * 60, (k ? .2 : 3) * q, z * (1 - .4 * q * q)); }); },
+    fall(r) {
+      if (!["walk", "act", "ask"].includes(r.st)) return false; const { x, y, dark } = r, s = this.s, h = this.h; r.st = "down"; r.t = 0; r.dark = 1 - dark; r.say = null;
+      this.fx.add(.42, (g, t, q) => burst().draw(g, x, y - 80, t * 1.5, (.4 + .9 * out(q)) * (1 - seg(q, .6, 1))));
+      this.fx.add(1.3, (g, t) => { const f = Math.min(1, t / .36); robot(g, x - 20 * f, y - Math.sin(f * Math.PI) * 40 - 8 * f, Math.max(.001, s * (1 - io(seg(t, 1.05, 1.3)))), { dark, r: -1.45 * f * f, pivot: 0, face: "dead", key: null, arm: [1.7, .3], arm2: [1.2, .2] }); });
+      if (!r.smart) for (const k of [PAY, MAIL]) if (r.log[k] === 2) { const tx = this.tickX(k), ty = this.tagY(r, k); this.fx.add(.9, (g, t) => tick(1.4).draw(g, tx + 40 * t, ty - 160 * t + 900 * t * t, t * 4, 1.1)); }   // no log: what it knew is gone
+      return true;
     },
     /** what the next robot does. This is the whole difference between the two roads. */
-    next(r, j) {
-      if (!r.smart) { j.log = [0, 0]; j.tries++; j.x = -70; j.st = "wait"; j.t = any(0, 1.7); return; }
-      if (j.log[PAY] === 1) return this.start(r, j, PAY);            // cut off in a payment: the same key again
-      if (j.log[MAIL] === 1) { j.st = "ask"; j.t = 0; r.asked++; return; }   // cut off in a mail: nobody can know, so a person looks
-      j.st = "walk";
+    next(r) {
+      if (!r.smart) { r.log = [0, 0]; r.tries++; r.x = this.V.wide ? 60 : 30; r.st = "walk"; return this.tell(r, "No log.|I start again.", 3); }
+      if (r.log[PAY] === 1) { this.start(r, PAY); return this.tell(r, "Did I pay?|Same key again.", 1.2); }          // cut off in a payment: the same key again
+      if (r.log[MAIL] === 1) { r.st = "ask"; r.t = 0; return this.tell(r, "Was it sent?|I ask a person.", 2.4); }   // cut off in a mail: nobody can know, so a person looks
+      r.st = "walk"; this.tell(r, r.log[PAY] ? "The log says: paid.|I go on." : "The log says:|not paid yet.", 3);
     },
-    lane(j) { return [-13, 3, 19][j.lane]; },
+    tickX(k) { return this.at[k] + (k ? 118 : 88) * (this.V.wide ? .86 : .7) + 20; }, tagY(r, k) { return r.y - 14 - (k ? 330 : 396) * this.h - (this.V.wide ? 32 : 24); },
     step(dt) {
-      const V = this.V, go = V.wide ? 178 : 100; this.fx.run(dt);
-      for (const r of this.roads) for (const j of r.jobs) {
-        if (j.st === "wait") { if ((j.t -= dt) <= 0) j.st = "walk"; }
-        else if (j.st === "walk") { const x = j.x; j.x += go * j.v * dt; j.walk += go * j.v * dt / (116 * this.s); for (const k of [PAY, MAIL]) if (!j.log[k] && j.x >= this.stop(j, k)) { this.start(r, j, k); break; } if (j.x > V.W + 60) Object.assign(j, this.job(r, j.i), { dark: j.dark }); }
-        else if (j.st === "act") { j.t += dt; if (!j.sent && j.t >= LONG * DONE) { j.sent = true; this.send(r, j, j.k); } if (j.t >= LONG) { j.log[j.k] = 2; j.st = "walk"; } }
-        else if (j.st === "ask") { j.t += dt; if (j.t > 2.1) { if (r.mailed.has(j.id)) { j.log[MAIL] = 2; j.st = "walk"; } else this.start(r, j, MAIL); } }
-        else if (j.st === "down") { j.t += dt; if (j.t > (r.smart ? 1.15 : 1.2)) this.next(r, j); }
+      const V = this.V, go = V.wide ? 190 : 100, home = this.end - (V.wide ? 56 : 40); this.fx.run(dt);
+      for (const r of this.roads) {
+        r.t += dt; if (r.say && (r.say.t += dt) > r.say.long) r.say = null;
+        if (r.st === "walk") { r.x += go * dt; r.walk += go * dt / (116 * this.s); for (const k of [PAY, MAIL]) if (!r.log[k] && r.x >= this.stop(k)) { this.start(r, k); break; } if (r.x >= home) { r.st = "done"; r.t = 0; this.tell(r, r.paid > 1 ? `The customer|paid ${r.paid} times.` : "The customer|paid once.", 1e9, r.paid > 1 ? "#a92508" : C.white); } }
+        else if (r.st === "act") { if (!r.sent && r.t >= LONG * DONE) { r.sent = true; this.send(r, r.k); } if (r.t >= LONG) { r.log[r.k] = 2; r.lit = r.t = 0; r.st = "walk"; } }
+        else if (r.st === "ask") { if (r.t > 2.4) { if (r.mails) { r.log[MAIL] = 2; r.st = "walk"; this.tell(r, "It was sent.|I go on.", 1.8); } else this.start(r, MAIL); } }
+        else if (r.st === "down" && r.t > 1.75) this.next(r);
       }
-      this.idle += dt; if (this.poke) { this.poke.t += dt; if (this.poke.t > .62 && !this.poke.hit) { this.poke.hit = true; this.hit(this.poke.x); } if (this.poke.t > 1.5) this.poke = null; } else if (this.idle > 2.2 && !still) { const near = mix(this.at[0], this.at[1], any(.35, .75)), j = this.roads[0].jobs.filter((a) => a.st !== "down" && a.st !== "wait").sort((a, b) => Math.abs(a.x - near) - Math.abs(b.x - near))[0]; this.idle = 0; if (j) this.poke = { x: j.x + (j.st === "walk" ? go * .62 : 0), t: 0 }; }
+      if (this.roads.every((r) => r.st === "done") && (this.over += dt) > 3.2) return this.round();
+      // until somebody has pressed, a paper hand shows it: once a round, when the bill is paid already
+      if (this.poke) { if ((this.poke.t += dt) > .62 && !this.poke.hit) { this.poke.hit = true; this.all(); } if (this.poke.t > 1.5) this.poke = null; } else if (!this.touched && !this.shown && !still && this.roads[0].st === "walk" && this.roads[0].x > this.at[0] + 10) { this.shown = true; this.poke = { t: 0 }; }
     },
-    hit(x) { const w = this.V.wide ? 62 : 44; for (const r of this.roads) { this.fx.add(.42, (g, t, q) => burst().draw(g, x, r.y - 62, t * 1.5, (.35 + .75 * out(q)) * (1 - seg(q, .6, 1)))); for (const j of r.jobs) if (Math.abs(j.x - x) < w) this.fall(r, j); } },
-    press(x) { this.idle = -7; this.poke = null; this.hit(x); },
-    all() { this.idle = -9; this.poke = null; for (const r of this.roads) for (const j of r.jobs) this.fall(r, j); pull = 34; },
+    all() { let n = 0; for (const r of this.roads) n += this.fall(r); if (n) pull = 26; return n; },
+    press() { this.touched = true; this.poke = null; return this.all(); },
     draw(g, c, V) {
-      this.size(V); const s = this.s, h = this.h;
+      this.size(V); const s = this.s, h = this.h, w = V.wide, z = w ? .86 : .7;
       for (const r of this.roads) {
         torn("road" + r.smart, V.W + 90, V.H * .36, r.smart ? C.front[0] : C.back[1], 5, 140, 2.2 + r.smart).draw(g, V.W / 2, r.y - 34);
         bank().draw(g, this.at[0], r.y - 14, 0, h); mailbox().draw(g, this.at[1], r.y - 14, 0, h); finish().draw(g, this.end, r.y - 14, 0, h);
-        for (let l = 0; l < 3; l++) for (const j of r.jobs) if (j.lane === l && j.st !== "wait") {
-          let y = r.y + this.lane(j), x = j.x; const o = { dark: j.dark, key: null, breath: breath(c + j.i), face: blink(c + j.i * 1.3) };
-          if (j.st === "down") { if (!r.smart) continue; slip().draw(g, x + 22, y - 150 * s, 0, .8); const q = seg(j.t, .6, 1.1); if (!q) continue; y -= (1 - q * q) * (V.wide ? 300 : 260); o.r = (1 - q) * .3; o.arm = [1.5, .4]; o.arm2 = [-1.3, .4]; }
-          else if (j.st === "walk") { o.walk = j.walk; o.go = 1; o.arm = [1.05, .5]; } else if (j.st === "act") o.arm = [1.5, .1]; else { o.arm = [2.75, .1]; o.nod = -.12; }
-          robot(g, x, y, s, o); if (j.st !== "down") slip().draw(g, x + 24, y - 142 * s, 0, .8);
-          const top = y - 372 * s - 14; if (j.st === "ask") badge("?", C.hot).draw(g, x, top - 8, 0, (1 + .08 * Math.sin(c * 7)) * spring(j.t * 2)); else if (j.wrong) badge("×" + Math.min(9, j.wrong + 1), "#a92508").draw(g, x, top, 0, .86);
-        }
+        [["pay $" + BILL, PAY], ["send receipt", MAIL]].forEach(([t, k]) => { const y = this.tagY(r, k); tag(t).draw(g, this.at[k], y, 0, z); if (r.log[k] === 2) tick(1.4).draw(g, this.tickX(k), y, 0, 1.1); });
+        for (let i = 0; i < Math.min(r.paid, 6); i++) coin(24).draw(g, this.at[0] + (w ? 122 : 92), r.y - 34 - i * 25);   // what the bank has got
+        let y = r.y + 6, x = r.x; const o = { dark: r.dark, key: null, breath: breath(c + r.smart), face: blink(c + r.smart * 1.3) }; let show = true;
+        if (r.st === "down") { show = false; if (r.smart) { slip().draw(g, x + 30, y - 190 * s, 0, 1.5 + .06 * Math.sin(c * 7)); tag("log").draw(g, x + 30, y - 190 * s - 86, 0, .8); const q = seg(r.t, 1.2, 1.7); if (q) { show = true; y -= (1 - q * q) * (w ? 330 : 280); o.r = (1 - q) * .3; o.arm = [1.5, .4]; o.arm2 = [-1.3, .4]; } } }
+        else if (r.st === "walk") { o.walk = r.walk; o.go = 1; o.arm = [1.05, .5]; } else if (r.st === "act") o.arm = [1.5, .1]; else if (r.st === "ask") { o.arm = [2.75, .1]; o.nod = -.12; } else if (r.st === "done") { o.face = r.paid > 1 ? "dead" : "glad"; o.nod = r.paid > 1 ? .16 : 0; y -= r.paid > 1 ? 0 : Math.abs(Math.sin(r.t * 7)) * 14 * (1 - seg(r.t, .6, 1.6)); }
+        if (show) { robot(g, x, y, s, o); if (r.smart && r.st !== "down") slip().draw(g, x + 28, y - 142 * s, 0, .95); }
+        if (r.say) { const b = bubble(r.say.text, r.say.col), k = w ? .92 : .84, m = b.w * k / 2, first = w && x < 330; b.draw(g, first ? x + 74 + m : clamp(x, Math.min(V.W - 14 - m, (x > this.at[0] ? this.tickX(PAY) + 26 : w ? 350 : 12) + m), V.W - 14 - m), first ? y - 290 * s : y - 372 * s - (w ? 62 : 52), 0, k * spring(r.say.t * 2.2)); }
       }
-      this.fx.draw(g); if (this.poke) hand(g, this.poke.x, this.roads[0].y - 60, this.poke.t, V.wide ? .5 : .42);
-      put("w0", String(this.roads[0].twice)); put("w1", String(this.roads[1].twice)); const a = this.roads[1].asked; put("asked", a ? `, ${a} asked a person` : "");
+      this.fx.draw(g); if (this.poke) hand(g, this.roads[0].x + 6, this.roads[0].y - 90, this.poke.t, w ? .5 : .42);
+      for (const r of this.roads) { put("w" + r.smart, "$" + r.paid * BILL); const e = $("w" + r.smart), bad = r.paid > 1; if (e.bad !== bad) { e.bad = bad; e.classList.toggle("bad", bad); } }
     },
-    reset() { this.seen = ""; this.idle = -1.2; this.poke = null; } };
+    reset() { this.poke = null; this.touched = false; this.round(); } };
 
   /* ---- 2: break a model. The rules of InferRoute's circuit breaker, three times as fast: 5 failures in a row open it for 15 s; then up to
      3 test calls; the first that is answered closes it, two that fail open it for twice as long ---- */
@@ -153,7 +155,7 @@
   const LAST = slides.length, SLIDE = .85, SAY = ["", "s1", "s2"], level = (n) => n ? slides[n - 1].sec.offsetTop : 0, film = () => document.body.classList.contains("film");
   let cur = 0, move = null, own = 0, idle = 0, queue = 0, live = 0;
   const tug = (d) => { pull = clamp(pull + d, -90, 90); }, roll = (y) => { own = y; scrollTo({ top: y, behavior: "instant" }); };
-  function to(n) { if (n === cur) return; const down = n > cur; move = { y0: scrollY, y1: level(n), t: 0 }; cur = n; hush(); if (n && down) { slides[n - 1].it.idle = Math.min(slides[n - 1].it.idle, -1.2); } move.say = down; marks(); }
+  function to(n) { if (n === cur) return; const down = n > cur; move = { y0: scrollY, y1: level(n), t: 0 }; cur = n; hush(); if (n && down) { const it = slides[n - 1].it; it.idle = Math.min(it.idle, -1.2); if (it === crash && it.V) it.round(); } move.say = down; marks(); }
   /** a scroll while a page is still coming makes it come faster, and the next one follows */
   function step(d) { tug(d * 46); if (move) queue = d; else to(clamp(cur + d, 0, LAST)); }
   function go(id) { queue = 0; to(slides.findIndex((s) => s.id === id) + 1); }
@@ -195,19 +197,18 @@
   $("next").onclick = () => step(1); if (!still) document.documentElement.classList.add("step"); document.querySelector(".down").onclick = (e) => { e.preventDefault(); still ? $("crash").scrollIntoView() : step(1); };
 
   /* ---- the hands of the visitor ---- */
-  const field = $("crash"), at = (e) => e.clientX * F.dpr / F.k, on = (e) => !e.target.closest("button,a"); let drawn = null;
-  field.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" || e.button || !on(e)) return; live = 8; crash.press(drawn = at(e)); });
-  field.addEventListener("pointermove", (e) => { if (drawn == null || e.pointerType === "touch") return; const x = at(e); if (Math.abs(x - drawn) > 70) crash.press(drawn = x); }); addEventListener("pointerup", () => drawn = null);
-  field.addEventListener("touchend", (e) => { if (tap && on(e)) { live = 8; crash.press(tap.x * F.dpr / F.k); } tap = null; }, { passive: true });
-  $("all").onclick = () => { live = 8; crash.all(); if (told !== "all") talk("all"); }; document.querySelectorAll("[data-model]").forEach((b, i) => b.onclick = () => { live = 8; models.press(i); });
+  const field = $("crash"), on = (e) => !e.target.closest("button,a"), knock = () => { live = 12; crash.press(); };
+  field.addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch" && !e.button && on(e)) knock(); });
+  field.addEventListener("touchend", (e) => { if (tap && on(e)) knock(); tap = null; }, { passive: true });
+  $("all").onclick = knock; document.querySelectorAll("[data-model]").forEach((b, i) => b.onclick = () => { live = 8; models.press(i); });
   document.querySelectorAll("[data-way]").forEach((b) => b.onclick = () => { live = 8; if (b.dataset.way === "off" && models.routed) talk("off"); else hush(); models.take(b.dataset.way === "on"); document.querySelectorAll("[data-way]").forEach((a) => a.setAttribute("aria-pressed", a === b)); });
 
   /* cut the paper of these pages as the page opens, before anybody comes to them: play them once, unseen */
   function ahead() {
     if (!F.k) return setTimeout(ahead, 300); fit(); const pile = [], see = (s) => { for (const b of wanted(() => { F.back(s.g, 0, 0); s.it.draw(s.g, 1, F.V); })) if (!pile.includes(b)) pile.push(b); };
-    crash.size(F.V); for (let i = 0; i < 300; i++) { if (i % 40 === 20) crash.all(); crash.step(.05); if (!(i % 3)) see(slides[0]); } for (const n of [2, 3, 4, 5, 6, 7, 8, 9]) pile.push(badge("×" + n, "#a92508")); pile.push(poker(), tag("mailed again", "#a92508"), tag("paid again", "#a92508"), tick(1.4));
+    crash.size(F.V); crash.touched = true; for (let i = 0, n = 0; i < 900; i++) { const r = crash.roads[1]; if (i % 97 === 60 || r.st === "act" && n++ % 40 === 12) crash.all(); crash.step(.05); if (!(i % 5)) see(slides[0]); } pile.push(poker(), badge("×", "#a92508"), tag("paid again", "#a92508"), tick(1.4));
     models.size(F.V); models.flip(0); models.flip(1); models.flip(2); for (let i = 0; i < 300; i++) { if (i === 160) models.flip(0); models.step(.05); if (!(i % 3)) see(slides[1]); }
-    for (const b of pile) b.bake(F.k); crash.reset(); models.reset(); pull = 0; for (const i of ["w0", "w1", "asked", "yes", "no"]) $(i).was = null;
+    for (const b of pile) b.bake(F.k); crash.reset(); models.reset(); pull = 0; for (const i of ["w0", "w1", "yes", "no"]) $(i).was = null;
   }
   setTimeout(ahead, 60);
   addEventListener("resize", () => was = ""); document.fonts?.ready.then(() => was = ""); requestAnimationFrame((n) => { last = n; frame(n); });

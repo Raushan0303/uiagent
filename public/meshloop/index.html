@@ -50,8 +50,8 @@ a{color:inherit}:focus-visible{outline:3px solid currentColor;outline-offset:4px
 #next{width:44px;height:44px;margin-top:4px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--ink);cursor:pointer}#next svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3.4}#next.last{visibility:hidden}.rest #next svg{animation:nod 1.6s ease-in-out infinite}@keyframes nod{50%{transform:translateY(5px)}}.sim .in{will-change:transform}
 .in{position:absolute;inset:0}.head{position:absolute;left:var(--side);right:var(--side);top:calc(var(--n)*66);display:flex;align-items:center;justify-content:space-between;gap:20px}.do{display:flex;align-items:center;gap:16px}.do span{font-weight:600;font-size:max(15px,calc(var(--n)*20));letter-spacing:-.02em}
 .sim h2{margin:0;font-weight:700;font-size:calc(var(--n)*112);line-height:.94;letter-spacing:-.055em;white-space:nowrap;filter:drop-shadow(2px 4px 4px #5c0e0066)}
-.sim p{margin:0;font-weight:700;font-size:calc(var(--n)*46);line-height:1.02;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.sim i{font-style:normal;display:inline-block;transform-origin:50% 70%}.road{position:absolute;left:var(--side)}.road b,.road span{display:block}.road b{font-weight:600;font-size:.62em;letter-spacing:-.035em;margin-bottom:.12em}.road span i{font-size:1.9em;line-height:.8;margin-right:.04em}.road small{font-size:1em}#r0{top:calc(var(--n)*238)}#r1{top:calc(var(--n)*536)}#w0{color:#8f1d04}
-.note{position:absolute;left:var(--side);bottom:calc(var(--n)*14);font-weight:600;font-size:max(12px,calc(var(--n)*16));letter-spacing:-.01em;color:var(--white)}#crash{cursor:crosshair;user-select:none;-webkit-user-select:none}
+.sim p{margin:0;font-weight:700;font-size:calc(var(--n)*46);line-height:1.02;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.sim i{font-style:normal;display:inline-block;transform-origin:50% 70%}.road{position:absolute;left:var(--side)}.road b,.road span{display:block}.road b{font-weight:600;font-size:.62em;letter-spacing:-.035em;margin-bottom:.3em}.road span i{font-size:1.62em;line-height:.8;margin-right:.08em}#r0{top:calc(var(--n)*218)}#r1{top:calc(var(--n)*530)}.road .bad{color:#a01f02}
+.note{position:absolute;left:var(--side);bottom:calc(var(--n)*14);font-weight:600;font-size:max(12px,calc(var(--n)*16));letter-spacing:-.01em;color:var(--white)}#crash{cursor:pointer;user-select:none;-webkit-user-select:none}
 .count{position:absolute;left:var(--side);top:calc(var(--n)*206);display:flex;gap:calc(var(--n)*54);font-size:calc(var(--n)*40)!important;align-items:baseline}.count i{font-size:2.1em;margin-right:.06em}#no{color:#8f1d04}
 .hit{position:absolute;padding:0;border:0;border-radius:18px;background:none;cursor:pointer}.keys{gap:calc(var(--n)*12)}.keys button{min-height:50px;padding:0 20px;border:0;font:700 max(15px,calc(var(--n)*21))/1.1 Instrument,Arial,sans-serif;letter-spacing:-.03em;background:var(--white);color:var(--ink);box-shadow:3px 5px 10px #5c0e0070;cursor:pointer;transition:transform .2s}.keys button:hover{transform:translateY(-2px)}.keys [aria-pressed=true]{background:var(--ink);color:var(--white)}
 #models .go{position:absolute;right:var(--side);bottom:calc(var(--n)*22);flex-wrap:nowrap}#models .code{min-height:54px;font-size:20px;gap:11px;padding:0 16px}#models .code .m{width:24px;height:24px}#models .code .o{width:16px;height:16px}
@@ -76,10 +76,10 @@ a{color:inherit}:focus-visible{outline:3px solid currentColor;outline-offset:4px
   <a class="down" href="#crash" aria-label="Go on to the live simulations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8 8 8-8"/></svg></a>
 </main>
 <section class="sim" id="crash"><div class="pin"><canvas aria-hidden="true"></canvas><canvas class="tear" aria-hidden="true"></canvas><div class="in">
-  <div class="head"><h2>Crash them.</h2><div class="do"><button class="pill" id="all" type="button">Crash all</button><span>or press any robot</span></div></div>
-  <p class="road" id="r0"><b>Plain retry</b><span><i id="w0" data-pop>0</i> repeats</span></p>
-  <p class="road" id="r1"><b>meshloop<small id="asked"></small></b><span><i id="w1" data-pop>0</i> repeats</span></p>
-  <small class="note">Live simulation. Both get the same crashes.</small>
+  <div class="head"><h2>Crash them.</h2><div class="do"><button class="pill" id="all" type="button">Crash both</button><span>Each pays one $20 bill</span></div></div>
+  <p class="road" id="r0"><b>Without meshloop</b><span><i id="w0" data-pop>$0</i> charged</span></p>
+  <p class="road" id="r1"><b>With meshloop</b><span><i id="w1" data-pop>$0</i> charged</span></p>
+  <small class="note">Live simulation. Both crash at the same moment.</small>
 </div></div></section>
 <section class="sim" id="models"><div class="pin"><canvas aria-hidden="true"></canvas><canvas class="tear" aria-hidden="true"></canvas><div class="in">
   <div class="head"><h2>Break a model.</h2><div class="do keys"><button type="button" data-way="on" aria-pressed="true">With InferRoute</button><button type="button" data-way="off" aria-pressed="false">Without</button></div></div>
