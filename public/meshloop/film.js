@@ -176,7 +176,7 @@
   function close() { if (!film) return; go(false); film = false; body.classList.remove("film", "dark", "over", "idle"); shown = -1; size(); $("wheel").focus({ preventScroll: true }); }
   function seek(x) { t = clamp(x, 0, TIMES.total); if (run) sound(true); show(); }
   document.querySelectorAll("[data-play]").forEach((b) => b.addEventListener("click", open));
-  $("pp").onclick = () => go(!run); $("again").onclick = () => { t = 0; go(true); }; $("x").onclick = close; $("try").onclick = () => { close(); $("kill").scrollIntoView(); };
+  $("pp").onclick = () => go(!run); $("again").onclick = () => { t = 0; go(true); }; $("x").onclick = close; $("try").onclick = () => { close(); $("kill").scrollIntoView({ behavior: still ? "auto" : "smooth" }); };
   const bar = $("bar"), dash = S.slice(1).map((x) => { const e = document.createElement("i"); $("dashes").prepend(e); return e; }).reverse();
   bar.max = TIMES.total; bar.oninput = () => seek(+bar.value); cv.addEventListener("click", () => { if (film) go(!run); });
   for (const e of ["pointermove", "pointerdown"]) stage.addEventListener(e, () => film && show());
@@ -205,10 +205,10 @@
   addEventListener("resize", size);
   (document.fonts ? Promise.all(["700 76px Instrument", "500 30px Instrument"].map((f) => document.fonts.load(f))) : Promise.resolve()).then(start, start);
   /** the empty world, for the slides: sky and sea, with the edge of the slide above */
-  function back(g, c) {
+  function back(g, c, over = 1) {
     const keep = [night, lift]; night = lift = 0; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(bg, 0, 0); g.setTransform(k, 0, 0, k, 0, 0); const G = V.gy; V.gy = V.H - 40;
     sea(1, "b2", -52, C.back[1], 20, 170, 2.6, .28, c, g); sea(0, "f1", -10, C.front[0], 15, 150, .6, .36, c, g); sea(-1, "f2", 44, C.front[1], 14, 130, 3.4, .44, c, g); V.gy = G; [night, lift] = keep;
-    torn("top", V.W + 90, 300, C.front[2], 9, 110, 5).draw(g, V.W / 2, 34, 0, 1, -1);
+    if (over) torn("top", V.W + 90, 300, C.front[2], 9, 110, 5).draw(g, V.W / 2, 34, 0, 1, -1);
   }
-  window.meshloopFilm = { back, get V() { return V; }, get k() { return k; }, get dpr() { return dpr; }, get px() { return [cv.width, cv.height]; }, S, TIMES, at(x) { film = true; t = x; const i = act(x), a = x - S[i].t0; size(); paint(i, a, x + 3, i - 1, clamp(a / .5), i === 1 ? 9 : x - S[i - 1].t0); }, hero(c) { paint(0, 9, c); }, get t() { return t; }, get run() { return run; }, voice };
+  window.meshloopFilm = { back, parts: { bank, letter, keyed }, get V() { return V; }, get k() { return k; }, get dpr() { return dpr; }, get px() { return [cv.width, cv.height]; }, S, TIMES, at(x) { film = true; t = x; const i = act(x), a = x - S[i].t0; size(); paint(i, a, x + 3, i - 1, clamp(a / .5), i === 1 ? 9 : x - S[i - 1].t0); }, hero(c) { paint(0, 9, c); }, get t() { return t; }, get run() { return run; }, voice };
 })();
