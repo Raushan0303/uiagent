@@ -1,5 +1,5 @@
 """The page as a visitor uses it: click, listen, pause, jump, close. play.py [url] [--pictures prefix] [--only slides,smooth]. About 40 s; parts run side by side."""
-import os,sys,http.server,threading
+import os,sys,time,http.server,threading
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../public')
@@ -28,7 +28,7 @@ def part(name,w=1280,h=800,touch=False,scale=1):
             g.mouse.move(300,300); g.wait_for_timeout(200)
             g.click('#pp'); t=T()[0]; g.wait_for_timeout(500); ok('pause',round(T()[0]-t,3),T()[0]==t and not T()[2]); g.click('#pp'); g.wait_for_timeout(500); ok('and on',round(T()[0]-t,2),T()[0]>t+.2)
             g.keyboard.press('ArrowRight'); g.wait_for_timeout(700); q=T(); ok('5 s ahead, the voice with it',[round(q[0]-t,1),round(q[0]-q[1],3)],q[0]>t+5 and abs(q[0]-q[1])<.12)
-            g.evaluate("()=>{const b=document.getElementById('bar');b.value=meshloopFilm.TIMES.total-4;b.dispatchEvent(new Event('input'))}"); g.wait_for_timeout(5200); ok('it stops at the end, with the links',g.inner_text('#end p'),not T()[2] and g.evaluate("getComputedStyle(document.getElementById('end')).opacity==='1'")); pic('end')
+            g.evaluate("()=>{const b=document.getElementById('bar');b.value=meshloopFilm.TIMES.total-4;b.dispatchEvent(new Event('input'))}"); g.wait_for_function("!meshloopFilm.run&&getComputedStyle(document.getElementById('end')).opacity==='1'",timeout=15000); ok('it stops at the end, with the links',g.inner_text('#end p'),not T()[2] and g.evaluate("getComputedStyle(document.getElementById('end')).opacity==='1'")); pic('end')
             g.click('#again'); g.wait_for_timeout(700); ok('again',round(T()[0],1),T()[2] and T()[0]<2); g.keyboard.press('c'); g.wait_for_timeout(900); ok('c: the words as text',g.inner_text('#cap'),bool(g.inner_text('#cap'))); pic('captions'); g.evaluate("()=>{const b=document.getElementById('bar');b.value=40;b.dispatchEvent(new Event('input'))}"); g.wait_for_timeout(3600); ok('left alone it is faint',g.evaluate("getComputedStyle(document.querySelector('.ui')).opacity"),g.evaluate("document.body.classList.contains('idle')")); pic('playing')
             g.keyboard.press('Escape'); g.wait_for_timeout(300); ok('Escape closes it',g.evaluate('document.body.className'),not T()[2] and not g.evaluate("document.body.classList.contains('film')")); L=lambda q:g.evaluate("q=>[...document.querySelectorAll(q)].filter(a=>a.getClientRects().length).map(a=>a.href.split('/')[4])",q); ok('both projects are one press away',L('header a'),L('header a')==['agent-mesh','infer-route']==L('#end .go a')); ok('nothing wider than the screen',g.evaluate('document.documentElement.scrollWidth'),g.evaluate('document.documentElement.scrollWidth<=innerWidth'))
         if name=='smooth':
@@ -41,6 +41,7 @@ def part(name,w=1280,h=800,touch=False,scale=1):
         if name=='silent':   # somebody who has pressed nothing yet, so no evaluate here: it counts as a press
             y=b.new_context(viewport={'width':w,'height':h}).new_page(); y.goto(U); y.wait_for_timeout(2500); y.mouse.move(w/2,h/2); y.mouse.wheel(0,120); y.wait_for_timeout(2500); ok('before the first press a button asks for the voice',y.locator('#snd').get_attribute('class'),y.is_visible('#snd span')); O and y.screenshot(path=f'{O}silent.jpg',type='jpeg',quality=80)
             y.click('#snd'); y.wait_for_timeout(1500); v=y.evaluate('meshloopSim.voice'); ok('one press, and it speaks',v,v['plays'] and v['told']=='s1' and not y.is_visible('#snd span'))
+            y=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2).new_page(); late=[]; y.on('pageerror',lambda e:late.append(str(e))); y.route('**/*.woff*',lambda r:(time.sleep(.7),r.continue_())); y.goto(U); y.wait_for_timeout(4500); y.mouse.move(200,400); y.mouse.wheel(0,120); y.wait_for_timeout(2000); ok('slow fonts: no error, and the page comes',[late,y.locator('#snd').is_visible()],not late and y.locator('#snd').is_visible())
             y=b.new_context(viewport={'width':w,'height':h}).new_page(); y.goto(U); y.wait_for_timeout(2500); y.mouse.move(w/2,h/2); y.mouse.wheel(0,120); y.wait_for_timeout(2500); y.mouse.click(w*.4,h*.55); y.wait_for_timeout(1200); v=y.evaluate('meshloopSim.voice'); ok('a press anywhere is enough',v,v['plays'])
         if name=='words':   # is every sentence really on the picture, just before its scene ends?
             g.evaluate('window.requestAnimationFrame=()=>0'); g.wait_for_timeout(60)

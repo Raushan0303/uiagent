@@ -174,7 +174,8 @@
   function marks() { document.body.classList.toggle("inside", cur > 0); [...side.children].forEach((e, j) => e.className = j < cur ? "on" : ""); $("next").classList.toggle("last", cur === LAST); }
 
   function frame(n) {
-    requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (document.hidden || film()) { if (!au.paused) hush(); if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } live = Math.max(0, live - dt); c += still && !live ? 0 : dt; pull *= Math.exp(-dt * 7.5); document.body.classList.toggle("rest", !move);
+    requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (!F.V.W) return;   // the fonts are still on their way, and the page has no size yet
+    if (document.hidden || film()) { if (!au.paused) hush(); if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } live = Math.max(0, live - dt); c += still && !live ? 0 : dt; pull *= Math.exp(-dt * 7.5); document.body.classList.toggle("rest", !move);
     const key = F.px + "|" + F.k; if (key !== was) { was = key; fit(); if (!still && !move) roll(level(cur)); } vh = slides[0].pin.offsetHeight; if (!still) run(dt); const top = slides.map((s) => s.sec.getBoundingClientRect().top);
     // the scrollbar itself, or a jump of the browser: take the nearest page
     if (!still && !move) { if (Math.abs(scrollY - own) > 2) { idle = own === scrollY ? idle : n; own = scrollY; } else if (idle && n - idle > 160) { idle = 0; let b = 0; for (let i = 0; i <= LAST; i++) if (Math.abs(level(i) - scrollY) < Math.abs(level(b) - scrollY)) b = i; roll(level(b)); if (b !== cur) { cur = b; marks(); } } }
@@ -205,7 +206,7 @@
 
   /* cut the paper of these pages as the page opens, before anybody comes to them: play them once, unseen */
   function ahead() {
-    if (!F.k) return setTimeout(ahead, 300); fit(); const pile = [], see = (s) => { for (const b of wanted(() => { F.back(s.g, 0, 0); s.it.draw(s.g, 1, F.V); })) if (!pile.includes(b)) pile.push(b); };
+    if (!F.V.W) return setTimeout(ahead, 200); fit(); const pile = [], see = (s) => { for (const b of wanted(() => { F.back(s.g, 0, 0); s.it.draw(s.g, 1, F.V); })) if (!pile.includes(b)) pile.push(b); };
     crash.size(F.V); crash.touched = true; for (let i = 0, n = 0; i < 900; i++) { const r = crash.roads[1]; if (i % 97 === 60 || r.st === "act" && n++ % 40 === 12) crash.all(); crash.step(.05); if (!(i % 5)) see(slides[0]); } pile.push(poker(), badge("×", "#a92508"), tag("paid again", "#a92508"), tick(1.4));
     models.size(F.V); models.flip(0); models.flip(1); models.flip(2); for (let i = 0; i < 300; i++) { if (i === 160) models.flip(0); models.step(.05); if (!(i % 3)) see(slides[1]); }
     for (const b of pile) b.bake(F.k); crash.reset(); models.reset(); pull = 0; for (const i of ["w0", "w1", "yes", "no"]) $(i).was = null;
