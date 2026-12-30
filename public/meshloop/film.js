@@ -200,7 +200,7 @@
     size(); for (const b of wanted(() => paint(0, 9, 3))) b.bake(k); body.classList.add("ready"); requestAnimationFrame((n) => { last = n; frame(n); });
     // cut the rest of the paper between frames, so that nothing stops when it first appears
     const pile = []; S.forEach((s, i) => { for (let q = .1; q < s.long + .4; q += .3) for (const b of wanted(() => paint(i, q, q + 3))) if (!pile.includes(b)) pile.push(b); });
-    const cut = () => { const b = pile.shift(); if (b) { b.bake(k); setTimeout(cut, 16); } else voice.preload = "auto"; }; setTimeout(cut, 300);
+    const cut = () => { if (body.classList.contains("inside")) return setTimeout(cut, 400); const b = pile.shift(); if (b) { b.bake(k); setTimeout(cut, 16); } else voice.preload = "auto"; }; setTimeout(cut, 300);
   }
   addEventListener("resize", size);
   (document.fonts ? Promise.all(["700 76px Instrument", "500 30px Instrument"].map((f) => document.fonts.load(f))) : Promise.resolve()).then(start, start);

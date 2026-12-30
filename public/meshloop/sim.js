@@ -73,7 +73,7 @@
     },
     reset() { this.calls = []; this.answered = this.lost = 0; this.now = 0; this.idle = -1.5; this.poke = null; this.fx.all.length = 0; this.m?.forEach((m, i) => { if (!m.up) this.flip(i); Object.assign(m, { st: "closed", row: 0, times: 0, tests: 0, closed: undefined, fell: 9 }); }); this.fx.all.length = 0; } };
 
-  const attacks = window.meshloopAttacks({ hand, burst, bubble, face, put, still, sound: { talk: (id) => talk(id), at: (id) => told !== id || !voice || asleep || au.ended || film() ? -1 : au.paused ? 0 : au.currentTime } });
+  const attacks = window.meshloopAttacks({ hand, burst, bubble, face, put, still, sound: { talk: (id, from) => talk(id, from), at: (id) => told !== id || !voice || asleep || au.ended || film() ? -1 : au.paused ? 0 : au.currentTime } });
 
   /* ---- the pages: each is a sheet that slides over the last one ---- */
   let c = 2, last = 0, was = "", vh = 1, pull = 0;
@@ -101,7 +101,7 @@
   const au = new Audio(), snd = $("snd"); let told = "", voice = true, asleep = false; au.preload = "auto";
   const label = () => { snd.classList.toggle("ask", voice && asleep); snd.classList.toggle("off", !voice); snd.setAttribute("aria-label", voice && !asleep ? "Turn the voice off" : "Turn the voice on"); };
   function hush() { told = ""; au.pause(); }
-  function talk(id) { au.pause(); told = id; if (!voice || film()) return; au.src = `/meshloop/say/${id}.m4a`; au.play().then(() => { asleep = false; label(); }).catch((e) => { if (e.name === "NotAllowedError") { asleep = true; label(); } }); }
+  function talk(id, from = 0) { au.pause(); told = id; if (!voice || film()) return; au.src = `/meshloop/say/${id}.m4a`; if (from) au.currentTime = from; au.play().then(() => { asleep = false; label(); }).catch((e) => { if (e.name === "NotAllowedError") { asleep = true; label(); } }); }
   snd.onclick = () => { if (asleep) return talk(told || say()); voice = !voice; label(); if (voice) talk(say()); else au.pause(); };
   for (const k of ["pointerup", "touchend", "keydown"]) addEventListener(k, (e) => { if (asleep && voice && told && !e.target.closest?.("#snd")) talk(told); }, { passive: true });
   document.addEventListener("visibilitychange", () => { if (document.hidden) au.pause(); });
@@ -135,7 +135,9 @@
 
   /* ---- the hands of the visitor ---- */
   document.querySelectorAll("[data-attack]").forEach((b) => b.onclick = () => { live = .1; attacks.pick(+b.dataset.attack); }); $("layer").querySelectorAll("button").forEach((b, off) => b.onclick = () => { live = .1; attacks.pick(attacks.i || 1, !!off); });
-  $("ask").querySelectorAll("button").forEach((b, yes) => b.onclick = () => { live = .1; attacks.touched = true; attacks.answer(!!yes); });
+  $("ask").querySelectorAll("button").forEach((b, yes) => b.onclick = () => { live = .1; attacks.answer(!!yes); });
+  { const pin = $("attacks").querySelector(".pin"), at = (e) => { const k = F.k / F.dpr, r = pin.getBoundingClientRect(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; }; pin.addEventListener("click", (e) => { if (!e.target.closest("button")) attacks.again(...at(e)); });   // a step of the log
+    pin.addEventListener("pointermove", (e) => { const [x, y] = at(e), on = Math.abs(y - attacks.tape) < 46 && attacks.hits.some((h) => x > h.a && x < h.b) ? "pointer" : ""; if (pin.style.cursor !== on) pin.style.cursor = on; }, { passive: true }); }
   document.querySelectorAll("[data-model]").forEach((b, i) => b.onclick = () => { live = 8; models.press(i); });
   document.querySelectorAll("[data-way]").forEach((b) => b.onclick = () => { live = 8; if (b.dataset.way === "off" && models.routed) talk("off"); else hush(); models.take(b.dataset.way === "on"); document.querySelectorAll("[data-way]").forEach((a) => a.setAttribute("aria-pressed", a === b)); });
 
