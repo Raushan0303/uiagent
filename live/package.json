@@ -1,3 +1,0 @@
-{ "name": "meshloop-live", "private": true, "type": "module", "description": "The live 3D world on the front page. npm run data (needs the film's own folder), npm run build.",
-  "scripts": { "data": "node data.mjs", "build": "esbuild world.js --bundle --minify --format=iife --target=es2022 --outfile=../public/meshloop/world.js" },
-  "devDependencies": { "esbuild": "^0.25.0", "meshoptimizer": "^0.25.0", "three": "0.180.0" } }
