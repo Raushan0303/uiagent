@@ -54,11 +54,11 @@ npm run dev`}
           </div>
 
           <div style={{ fontSize: 12, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', marginBottom: 24 }}>
-            Or visit <a href="/architecture" style={{ color: 'var(--accent)' }}>/architecture</a> to see the design and diagrams.
+            Or visit <a href="/agentmesh-v1" style={{ color: 'var(--accent)' }}>/agentmesh-v1</a> to see the design and diagrams.
           </div>
 
           <a
-            href={`/architecture#${slug}`}
+            href={`/agentmesh-v1#${slug}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

@@ -19,7 +19,7 @@ const INTERACTIVE = new Set(['/playground', '/workflows', '/knowledge-base', '/u
 const interactiveEnabled = isInteractiveEnabled();
 
 const NAV_ITEMS = [
-  { href: '/architecture', icon: Network, label: 'Architecture' },
+  { href: '/agentmesh-v1', icon: Network, label: 'Architecture' },
   { href: '/story', icon: Compass, label: 'Story' },
   { href: '/playground', icon: FlaskConical, label: 'Playground' },
   { href: '/workflows', icon: GitBranch, label: 'Workflows' },

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>meshloop: AI agents that survive a crash</title>
+<meta name="description" content="A machine is paying a bill, and it dies. Did it pay? Scroll through a real crash, step by step. meshloop is a Python SDK for AI agents; InferRoute is the gateway to its models.">
+<meta property="og:title" content="meshloop: AI agents that survive a crash">
+<meta property="og:description" content="A machine is paying a bill, and it dies. Did it pay? Scroll to find out.">
+<meta property="og:image" content="https://uiagent-sigma.vercel.app/meshloop/card.jpg">
+<meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0a10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0a10'/%3E%3Cpath d='M6 22h20M8 16h16M10 10h12' stroke='%23ffd9ae' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preload" href="/meshloop/fonts/IBMPlexSansCondensed-SemiBold.woff" as="font" type="font/woff" crossorigin>
+<style>
+@font-face{font-family:Plex;font-weight:500;src:url(/meshloop/fonts/IBMPlexSansCondensed-Medium.woff) format("woff");font-display:swap}
+@font-face{font-family:Plex;font-weight:600;src:url(/meshloop/fonts/IBMPlexSansCondensed-SemiBold.woff) format("woff");font-display:swap}
+@font-face{font-family:PlexMono;font-weight:500;src:url(/meshloop/fonts/IBMPlexMono-Medium.woff) format("woff");font-display:swap}
+:root{--night:#0b0a10;--slab:#17151d;--edge:#35303c;--glow:#ffe3c2;--text:#f3ece6;--dim:#b3a8ad;--dusk:#e39a9d;--ok:#7be0a2;--band:clamp(190px,27vh,270px)}
+*{box-sizing:border-box}html{background:var(--night);color:var(--text);-webkit-text-size-adjust:100%}
+body{margin:0;font:500 18px/1.5 Plex,"Arial Narrow",system-ui,sans-serif}
+a{color:inherit}:focus-visible{outline:2px solid var(--glow);outline-offset:4px}
+.top{position:absolute;z-index:5;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:16px clamp(18px,3.2vw,48px);text-shadow:0 1px 12px #000a}
+.top b{font-weight:600;font-size:21px}.top nav{display:flex;gap:22px;font-size:17px}.top a{text-decoration:none;padding:8px 0}.top nav a:hover{text-decoration:underline;text-underline-offset:5px}
+#film{position:relative}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--night)}
+canvas{position:absolute;inset:0 0 var(--band);width:100%;height:calc(100% - var(--band));display:block}
+.stage:after{content:"";position:absolute;left:0;right:0;bottom:calc(var(--band) - 1px);height:90px;background:linear-gradient(transparent,var(--night));pointer-events:none}
+.band{position:absolute;z-index:2;left:0;right:0;bottom:0;height:var(--band);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,5vw,84px);padding:8px clamp(18px,3.2vw,48px) 26px}
+.say{position:relative}
+.say>div{position:absolute;inset:0;opacity:0;transform:translateY(14px);transition:opacity .28s,transform .28s;visibility:hidden}
+.say>div.on{opacity:1;transform:none;visibility:visible}
+h1,h2{margin:0;font-weight:600;line-height:1.06;letter-spacing:-.012em;text-wrap:balance}
+.say h1,.say h2{font-size:clamp(29px,3.7vw,56px);max-width:17em}
+.say p{margin:12px 0 0;max-width:46ch;font-size:clamp(17px,1.35vw,21px);line-height:1.42;color:#d8cdcb}
+.log{position:relative;overflow:hidden;font:500 clamp(12px,.98vw,15px)/1.75 PlexMono,ui-monospace,monospace;color:var(--dim);-webkit-mask:linear-gradient(transparent,#000 26%);mask:linear-gradient(transparent,#000 26%)}
+.log ol{position:absolute;left:0;right:0;bottom:0;margin:0;padding:0;list-style:none}
+.log li{display:grid;grid-template-columns:2.6em 11.2em 1fr;white-space:nowrap;overflow:hidden;height:0;opacity:0;transition:height .3s,opacity .3s}
+.log li.on{height:1.75em;opacity:1}.log li span:last-child{overflow:hidden;text-overflow:ellipsis}.log li.now{color:var(--glow)}.log li.gap{color:#ff9a94}.log li.good{color:var(--ok)}
+.cue{position:absolute;z-index:3;right:clamp(18px,3.2vw,48px);bottom:calc(var(--band) + 24px);font-size:17px;transition:opacity .3s;text-shadow:0 1px 10px #000}
+.cue i{display:inline-block;margin-left:8px;font-style:normal;animation:bob 1.6s ease-in-out infinite}@keyframes bob{50%{transform:translateY(6px)}}
+.bar{position:absolute;z-index:4;left:0;bottom:0;height:3px;width:100%;background:var(--glow);transform-origin:0 50%;transform:scaleX(0)}
+main{max-width:1180px;margin:0 auto;padding:clamp(70px,11vw,150px) clamp(18px,3.2vw,48px) 60px}
+main h2{font-size:clamp(34px,4.6vw,66px);max-width:15em}
+.proof{margin:clamp(34px,5vw,64px) 0 clamp(80px,11vw,150px);padding:0;list-style:none}
+.proof li{display:grid;grid-template-columns:minmax(0,4.4fr) minmax(0,7fr);gap:clamp(14px,3vw,44px);align-items:center;margin:0 0 6px;padding:clamp(18px,2.4vw,30px) clamp(18px,3vw,40px);background:linear-gradient(180deg,#1e1b24,var(--slab));border-bottom:3px solid #050408}
+.proof li:nth-child(2){margin-left:clamp(0px,2vw,26px);margin-right:clamp(0px,2vw,26px)}.proof li:nth-child(3){margin-left:clamp(0px,4vw,52px);margin-right:clamp(0px,4vw,52px)}
+.proof b{font-weight:600;font-size:clamp(34px,4.6vw,62px);line-height:1;color:var(--glow);text-shadow:0 0 26px #ffb06a55}.proof span{font-size:clamp(17px,1.5vw,21px);line-height:1.42;color:#ddd2d0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.42fr);gap:clamp(28px,4vw,64px);align-items:center;margin-bottom:clamp(80px,11vw,150px)}
+.two p{color:#d8cdcb;max-width:44ch;font-size:19px}
+pre{margin:0;padding:clamp(18px,2.4vw,30px);background:var(--slab);border-bottom:3px solid #050408;overflow-x:auto;font:500 clamp(13px,1.05vw,15.5px)/1.7 PlexMono,ui-monospace,monospace;color:#d9ced0}pre em{font-style:normal;color:var(--glow)}pre i{font-style:normal;color:#978b92}
+.go{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px}
+.go a{display:inline-flex;align-items:center;min-height:54px;padding:0 24px;font-weight:600;font-size:19px;text-decoration:none;background:var(--glow);color:#1a1016}.go a+a{background:transparent;color:var(--text);box-shadow:inset 0 0 0 1.5px #6b6069}.go a:hover{filter:brightness(1.1)}
+footer{max-width:1180px;margin:0 auto;padding:34px clamp(18px,3.2vw,48px) 60px;color:var(--dim);font-size:16px;border-top:1px solid var(--edge)}footer p{margin:0 0 8px;max-width:80ch}
+@media (max-width:820px),(max-aspect-ratio:1/1){:root{--band:clamp(268px,38vh,330px)}.band{grid-template-columns:1fr;grid-template-rows:1fr 6.9em;gap:8px;padding-bottom:20px}.log li{grid-template-columns:2.2em 10.6em 1fr}.top{padding-top:4px;padding-bottom:4px;background:linear-gradient(#0b0a12a6,#0b0a1200)}.top b{font-size:19px}.top nav{gap:16px}.two,.proof li{grid-template-columns:1fr}.proof li{gap:8px}}
+@media (prefers-reduced-motion:reduce){.cue i{animation:none}.say>div,.log li{transition:none}}
+</style>
+</head>
+<body>
+<section id="film" aria-label="A real crash, step by step">
+  <div class="stage">
+    <header class="top"><b>meshloop</b><nav><a href="#proof">Proof</a><a href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">GitHub</a></nav></header>
+    <canvas id="c" role="img" aria-label="A robot walks a road of slabs. Each slab is one step from the log of a real run."></canvas>
+    <div class="cue" id="cue">Scroll <i>↓</i></div>
+    <div class="band"><div class="say" id="say"></div><div class="log" aria-hidden="true"><ol id="log"></ol></div></div>
+    <div class="bar" id="bar"></div>
+  </div>
+</section>
+<main id="proof">
+  <h2>We crashed it at every write, on purpose.</h2>
+  <ul class="proof">
+    <li><b>9,600+ tests</b><span>One of them stops a run at every single write to its log, then checks that nothing already done is done again.</span></li>
+    <li><b>457 of 457</b><span>Bugs planted in the code on purpose. The tests caught every one.</span></li>
+    <li><b>100 of 1,000</b><span>Requests that InferRoute let in when all of them came at once and one dollar was left. Not a cent more was spent.</span></li>
+  </ul>
+  <div class="two">
+    <div><h2>Same run id. Same log.</h2><p>Start a run with a journal. If the process dies, call it again with the same id. Steps in the log are read back, never done again. If nobody can know whether a payment went through, the run waits for a person.</p>
+      <div class="go"><a href="https://github.com/Raushan0303/agent-mesh/tree/m0/integration">meshloop on GitHub</a><a href="https://github.com/Raushan0303/infer-route/tree/agents-gateway">InferRoute on GitHub</a></div></div>
+<pre><em>from</em> meshloop <em>import</em> Agent, JsonlJournal, tool
+
+<em>@tool</em>(side_effect=True)
+<em>def</em> charge_card(customer: str, amount_usd: float) -> str:
+    """Charge a customer's card."""
+    <em>return</em> bank.charge(customer, amount_usd)
+
+agent = Agent(
+    "groq/llama-3.3-70b-versatile",
+    tools=[charge_card],
+    journal=JsonlJournal("runs"),
+)
+agent.run("Pay invoice 1042.", run_id="invoice-1042")
+
+<i># the process died? a new one goes on from the log</i>
+result = agent.run(run_id="invoice-1042")
+result.stop_reason  <i># "outcome_unknown": ask a person</i></pre>
+  </div>
+</main>
+<footer><p>Built by Raushan Kumar. AI agents wrote most of the code; the questions, the choices and the proof are mine. meshloop is pre-alpha.</p><p>The log on this page is from a real run, killed with signal 9. The 3D world is made with Three.js. Robot model: Apptronik Apollo, from MuJoCo Menagerie (Apache License 2.0), modified. The project's first version, built on Temporal, is <a href="/agentmesh-v1">still here</a>.</p></footer>
+<noscript><style>#film{display:none}</style></noscript>
+<script src="/meshloop/page.js" defer></script>
+</body></html>

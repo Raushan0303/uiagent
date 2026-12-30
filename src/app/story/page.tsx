@@ -131,7 +131,7 @@ export default function StoryPage() {
           <button className="btn-secondary" onClick={() => goTo('/workflows')}>
             Simulate Worker Crash
           </button>
-          <button className="btn-secondary" onClick={() => goTo('/architecture')}>
+          <button className="btn-secondary" onClick={() => goTo('/agentmesh-v1')}>
             View Architecture &amp; Load Tests
           </button>
         </div>
