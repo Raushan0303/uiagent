@@ -14,6 +14,8 @@
   /* ---- 1: kill it at any step. The way of one real run: 21 places, 106 points where it can die ---- */
   const N = D.kills.length, STEP = 600, WAY = D.path.map(([type, a, b], i) => ({ type, a, b, i, x: i * STEP })), place = (p) => WAY.find((s) => p <= s.b) || WAY.at(-1);
   const spot = (i) => { const s = place(i); return s.x - 200 + 200 * (i - s.a) / (s.b - s.a); }, X = (p) => { const i = clamp(Math.floor(p), 1, N), j = Math.min(N, i + 1); return mix(spot(i), spot(j), p - i); };
+  const SPOT = Array.from({ length: N }, (_, i) => spot(i + 1)), back = (x) => { let a = 0, b = N - 1; if (x <= SPOT[0]) return 1; if (x >= SPOT[b]) return N; while (b - a > 1) { const m = a + b >> 1; if (SPOT[m] <= x) a = m; else b = m; } return a + 1 + (x - SPOT[a]) / (SPOT[b] - SPOT[a]); };
+  const LONG = WAY.length * STEP, part01 = (x) => clamp((x + 400) / LONG), from01 = (f) => clamp(f * LONG - 400, SPOT[0], SPOT[N - 1]), even = (f) => .5 - Math.cos(f * Math.PI) / 2, near = (dt, rate) => dt ? 1 - Math.exp(-dt * rate) : 1;
   const NAME = { start: "start", model: "model", lookup: "look up", charge: "charge", email: "email", approval: "approve?", refund: "refund", end: "done" };
   const HOUSE = {
     start: () => once("h0", () => new Bit([-20, -330, 190, 340], [[box(-9, -324, 18, 334, 5), C.ink], [sv("M8-316H150L118-264 150-212H8Z"), C.white]], 8, 1.2)),
@@ -24,6 +26,7 @@
     approval: () => once("h5", () => new Bit([-150, -320, 300, 332], [[box(-14, -140, 28, 152, 4), C.ink], [box(-138, -304, 276, 176, 12), C.white], print("refund", 52, 0, -226), print("ok?", 60, 0, -160)], 9, 1.2)),
     charge: bank, refund: bank };
   const ROOF = { start: -380, end: -380, model: -400, lookup: -402, charge: -452, refund: -452, email: -388, approval: -372 };
+  const AT = { start: "start", model: "model", lookup: "lookup", charge: "charge", email: "email", approval: "approval", refund: "refund", end: "end" };
   const DO = { start: "It starts from the top.", lost: "The reply was lost. It asks again.", key: "Same key again. It counts once.", ask: "It asks a person.", seen: "It is in the log. It goes on.", over: "The run was over. Nothing runs again." };
   const past = (t) => t.replace("goes out", "went out").replace("answers", "was answering").replace("is asked", "was asked").replace(/the write of (\w+)/, "it logged $1");
 
@@ -47,31 +50,38 @@
 
   /* the story: walk, die at 14 (the charge went out, nobody wrote down how it ended), a new one, then a death at every one of them */
   const PLOT = [["walk", 0, .2, 9, 14], ["kill", .2, .8, 14]], LAST = .8, DEAD = [14];
-  const kill = { p: 0, end: 0, hand: null, drag: 0, used: false,
-    /** at: where it stands, u: how far a kill has come (0..1), n: how many came before it */
+  const kill = { p: 0, end: 0, hand: null, drag: null, used: false, x: 0, far: 0, heap: 0, slip: 1, point: 0, legs: 0, loose: false,
+    /** x: where it stands, u: how far a kill has come (0..1), n: how many came before it */
     now(dt) {
-      if (this.drag) return { at: this.drag, u: 0, n: 0, held: 1 }; if (this.hand) { this.hand.t += dt; return { at: this.hand.k, u: still ? 1 : clamp(this.hand.t / 5), n: 0 }; }
-      const p = this.p; if (p >= LAST) { this.end = (p - LAST) / (1 - LAST); return { at: mix(14, N, io(this.end)), u: 0, n: 1, all: this.end }; } this.end = 0;
-      const [k, a, b, x, y] = PLOT.find((s) => p < s[2]), f = seg(p, a, b), n = DEAD.filter((d) => k === "kill" ? d < x : d <= x).length; return k === "walk" ? { at: mix(x, y, f), u: 0, n } : { at: x, u: Math.max(.001, f), n };
+      if (this.drag != null) return { x: from01(this.drag), u: 0, n: 1, held: 1 };
+      if (this.hand) { const x = X(this.hand.k); if (still || !dt || Math.abs(this.x - x) < 5) this.hand.t += dt; return { x, u: still ? 1 : clamp(this.hand.t / 5), n: 1 }; }
+      const p = this.p; if (p >= LAST) { this.end = (p - LAST) / (1 - LAST); return { x: mix(X(14), X(N), even(this.end)), u: 0, n: 1, all: this.end }; } this.end = 0;
+      const [k, a, b, x, y] = PLOT.find((s) => p < s[2]), f = seg(p, a, b), n = DEAD.filter((d) => k === "kill" ? d < x : d <= x).length; return k === "walk" ? { x: mix(X(x), X(y), even(f)), u: 0, n } : { x: X(x), u: Math.max(.001, f), n };
     },
     draw(g, B, dt, c, V) {
-      this.show = still ? 1 : clamp((this.show || 0) + (this.on ? 3 : -3) * dt); const S = this.now(dt), [L, T0] = B, T = { ...T0, y: T0.y + (1 - io(this.show)) * 150 }, { at, u, n } = S, K = Math.round(at), r = D.kills[K - 1], here = place(K), wide = V.wide, all = S.all != null, far = all ? io(clamp(S.all * 6)) : 0, z = (wide ? .74 : .72) * mix(1, .64, far), gy = V.H - (wide ? 172 : 210), px = V.W * (wide ? .44 : .36);
-      const come = seg(u, .36, .6), act = seg(u, .6, .92), dead = u > .15, x = X(at), cam = x, sx = (X) => px + (X - cam) * z, kind = r.kind, fixed = act > .7 && kind !== "seen" && kind !== "start", nx = mix(-px / z - 160, 0, out(come));
+      this.show = still ? 1 : clamp((this.show || 0) + (this.on ? 3 : -3) * dt); const S = this.now(dt), [L, T0] = B, T = { ...T0, y: T0.y + (1 - io(this.show)) * 150 }, { u, n } = S, all = S.all != null, hand = !!(S.held || this.hand);
+      // nothing jumps: the one who walks, the picture around it and the log all glide to where they should be
+      if (hand) this.loose = true; const was = this.x, gap = S.x - was; if (!this.loose || !dt || Math.abs(gap) < .5) { this.x = S.x; if (!hand) this.loose = false; } else this.x += gap * near(dt, S.held ? 11 : 9);
+      this.far += ((all ? 1 : S.held ? .62 : 0) - this.far) * near(dt, 4.5); this.heap += ((all ? 1 : 0) - this.heap) * near(dt, 7); this.slip += ((all || S.held ? 0 : 1) - this.slip) * near(dt, 8); this.point += ((all && S.all === 1 && !this.used ? 1 : 0) - this.point) * near(dt, 6);
+      const v = dt ? Math.abs(this.x - was) / dt : 0; this.legs += Math.min(v / 58, 10) * dt;
+      const x = this.x, at = u ? this.hand ? this.hand.k : back(S.x) : back(x), K = Math.round(at), r = D.kills[K - 1], here = place(K), wide = V.wide, z = (wide ? .74 : .72) * mix(1, .56, this.far), gy = V.H - (wide ? 172 : 210), px = V.W * (wide ? .44 : .36);
+      const come = seg(u, .36, .6), act = seg(u, .6, .92), dead = u > .15, cam = x, kind = r.kind, fixed = act > .7 && kind !== "seen" && kind !== "start", nx = mix(-px / z - 160, 0, out(come));
       // the ground, and on it the places where it can die
       torn("path", V.W + 90, 420, C.front[0], 5, 140, 2.2).draw(g, V.W / 2, gy - 18); torn("path2", V.W + 90, 420, C.front[1], 7, 120, 4.1).draw(g, V.W / 2 + Math.sin(c * .4) * 14, gy + 44);
       g.save(); g.translate(px, gy); g.scale(z, z); g.translate(-cam, 0); const lo = cam - px / z - 420, hi = cam + (V.W - px) / z + 420;
-      for (const s of WAY) if (s.x > lo && s.x < hi) { const ok = K > s.b || K === s.b && !u && s.type !== "end" || K === N && s.type === "end" && !u || s === here && fixed || s === here && K === s.b && dead, tx = s.x + 170, look = come > 0 && come < 1 ? Math.exp(-((((x + nx) - s.x) / 130) ** 2)) : 0; house(g, s, 0, at, ok, look, c);
+      for (const s of WAY) if (s.x > lo && s.x < hi) { const ok = K > s.b || K === s.b && !u && s.type !== "end" || K === N && s.type === "end" && !u || s === here && fixed || s === here && K === s.b && dead, tx = s.x + 170, look = come > 0 && come < 1 ? Math.exp(-((((x + nx) - s.x) / 130) ** 2)) : 0; house(g, s, 0, all ? 0 : at, ok, look, c);
         // what has arrived: one coin, one letter, however often it was sent
         const e = s.a + 3; let has = 0; if (s.type === "charge" || s.type === "refund" || s.type === "email") { const sent = u ? D.kills[K - 1].fx : at >= e; has = K > s.b || (s === here ? (sent || fixed && !(kind === "ask" && !r.fx) ? 1 : 0) : 0); }
         const hop = s === here && kind === "key" && act > .5 ? Math.exp(-(act - .5) * 9) * Math.abs(Math.sin((act - .5) * 26)) * 40 : 0; if (has && s.type !== "email") coin(44, "1").draw(g, tx, -292 - hop * .6, 0, 1.12); if (has && s.type === "email") letter("1").draw(g, tx, -262, .06, .82); }
-      for (let i = Math.max(1, place(1).a); i <= N; i++) { const q = spot(i); if (q < lo || q > hi) continue; const on = i === K, k = D.kills[i - 1].ask; const h = on && u > .15 ? 2 : k; once("pt" + h, () => new Bit([-6, -34, 12, 40], [[box(-5, -32, 10, 38, 3), [C.white, C.ink, "#8f1d06"][h]]], 2.6, 2)).draw(g, q, 36, 0, on ? 2.2 : 1, on ? 1.7 : 1); if (all && i <= at && i > 14) (i % 2 ? YES() : ASK()).draw(g, q - 14, 12 - (i % 3) * 22, -1.45, 2.1); }
+      for (let i = Math.max(1, place(1).a); i <= N; i++) { const q = spot(i); if (q < lo || q > hi) continue; const on = i === K, k = D.kills[i - 1].ask; const h = on && u > .15 ? 2 : k; const bar = 1 - this.heap; if (bar > .02) once("pt" + h, () => new Bit([-6, -34, 12, 40], [[box(-5, -32, 10, 38, 3), [C.white, C.ink, "#8f1d06"][h]]], 2.6, 2)).draw(g, q, 36, 0, on && u ? 2.2 : 1, on && u ? 1.7 : 1, bar);
+        const lay = i > 14 && this.heap > .02 ? all ? clamp((x - q - 60) / 160) : 1 : 0; if (lay) YES().draw(g, q + 16, 14, -1.5, 1.4 * out(lay), undefined, this.heap); }
       // the ones who fell before
       const lie = (X, d, k = 1, y = 0) => robot(g, X, -8 + y, .82, { dark: d, r: -(Math.PI / 2 - .12) * k, key: null, face: "dead", arm: [1.5, .4], arm2: [.3 + 1.2 * k, .3] });
-      if (!this.hand && !this.drag) DEAD.slice(0, n).forEach((d, i) => { const q = X(d); if (q > lo && q < hi) lie(q, i % 2); });
-      const f0 = at - Math.floor(at), going = !u && f0 > .02 && f0 < .98 || S.held, me = n % 2; let hx = x;
+      if (!hand) DEAD.slice(0, n).forEach((d, i) => { const q = X(d); if (q > lo && q < hi) lie(q, i % 2); });
+      const going = !u && v > 25, me = n % 2; let hx = x;
       // a call goes out as it passes
-      if (!u && here.type === "model") { fly(g, what(here), here, x, 0, seg(at, here.a + 2, here.a + 3)); fly(g, tick(1.4), here, x, 0, seg(at, here.a + 3.2, here.a + 4.6), 1.6, 1); } else if (!u && ["charge", "email", "refund"].includes(here.type)) fly(g, what(here), here, x, 0, seg(at, here.a + 2, here.a + 3));
-      if (!u) robot(g, x, 0, .82, { dark: me, key: wind(c * 2), walk: x / 58, go: all && S.all < 1 || going ? 1 : 0, breath: breath(c), face: all && S.all === 1 ? "glad" : blink(c), arm: all && S.all === 1 ? [2.2 + Math.sin(c * 5) * .2, .4] : undefined });
+      if (all) ; else if (!u && here.type === "model") { fly(g, what(here), here, x, 0, seg(at, here.a + 2, here.a + 3)); fly(g, tick(1.4), here, x, 0, seg(at, here.a + 3.2, here.a + 4.6), 1.6, 1); } else if (!u && ["charge", "email", "refund"].includes(here.type)) fly(g, what(here), here, x, 0, seg(at, here.a + 2, here.a + 3));
+      if (!u) robot(g, x, 0, .82, { dark: me, key: wind(c * 2), walk: this.legs, go: going ? 1 : 0, breath: breath(c), face: all && S.all === 1 ? "glad" : blink(c), arm: all && S.all === 1 ? [2.2 + Math.sin(c * 5) * .2, .4] : undefined });
       else {
         const f = inn(seg(u, .15, .24)), rock = u > .24 ? Math.sin((u - .24) * 90) * .07 * Math.exp(-(u - .24) * 34) : 0; lie(x, me, f + rock);
         const hit = u - .15; if (hit > 0 && hit < .12) { const q = hit / .12; g.globalAlpha = 1 - q; g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); for (let i = 0; i < 9; i++) { const a = -Math.PI * (i - 1) / 7, r1 = 110 + q * 120, r2 = r1 + 60; g.moveTo(x + 30 + Math.cos(a) * r1, -270 + Math.sin(a) * r1); g.lineTo(x + 30 + Math.cos(a) * r2, -270 + Math.sin(a) * r2); } g.stroke(); g.globalAlpha = 1; }
@@ -81,16 +91,16 @@
           if (kind === "ask") { const cx = here.x + 196, cy = -150, hit = seg(act, .2, .52), e = spring(seg(act, .02, .2) * 1.2); if (e > 0) { once("ask" + here.type, () => new Bit([-120, -80, 240, 160], [[box(-116, -76, 232, 152, 10), C.white], print(here.type === "email" ? "Did it go?" : "Paid back?", 40, 0, -28)], 10, 1.2)).draw(g, cx, cy, -.03, e); if (hit === 1) once("ans" + r.fx, () => new Bit([-96, -36, 192, 72], [[box(-92, -32, 184, 64, 8), C.hot, { line: 7 }], print(r.fx ? "YES" : "NO", 50, 0, 18, { col: C.hot, track: .02 })], 0, 1.4)).draw(g, cx, cy + 28, -.06); const up = hit < 1 ? 700 * (1 - out(seg(hit, 0, .8))) + (hit > .8 ? Math.sin(seg(hit, .8, 1) * Math.PI) * 60 : 0) : 900 * inn(seg(act, .58, .85)); if (hit > 0 && act < .86) V.W / V.H > 1.5 ? stamper().draw(g, cx, cy + 58 - up, -.04, .8) : poker().draw(g, cx + 40 + up, cy + 30, .04, .8); } } }
       }
       g.restore();
-      page(g, L, r, u ? r.b : D.kills[Math.max(0, Math.floor(at) - 1)].b, u ? seg(u, .5, .95) : 0, dead && r.b.length && r.b.at(-1)[0] === "tool_started");
-      // the whole way, small: a knob for the hand
-      const sw = T.w / N, tx = (i) => T.x + (i - .5) * sw, ty = T.y + T.h / 2, w = sw < 6 ? sw + .4 : sw * .66, kx = clamp(tx(at), T.x + 16, T.x + T.w - 14);
-      for (let i = 1; i <= N; i++) { const k = D.kills[i - 1].ask, d = Math.abs(i - at), up = d < 5 ? (1 - d / 5) ** 2 * 10 : 0; once(`sl${k}${sw.toFixed(1)}`, () => new Bit([-w / 2, -18, w, 36], [[box(-w / 2, -18, w, 36, sw < 6 ? 0 : 3), k ? C.ink : C.white]], 1.5)).draw(g, tx(i), ty - up); }
+      if (this.slip > .01) { g.save(); g.translate(0, -(1 - this.slip) * (L.y + 260)); page(g, L, r, u ? r.b : D.kills[Math.max(0, Math.floor(at) - 1)].b, u ? seg(u, .5, .95) : 0, dead && r.b.length && r.b.at(-1)[0] === "tool_started"); g.restore(); }
+      // the whole way, small: a paper cell for every place, a knob for the hand
+      const M = WAY.length, sw = T.w / M, ty = T.y + T.h / 2, w = sw - Math.max(2, sw * .1), f = S.held ? this.drag : part01(x), kx = T.x + clamp(f, .012, .988) * T.w;
+      WAY.forEach((s, i) => { const k = s.type === "email" || s.type === "approval" || s.type === "refund" || s.type === "charge", d = Math.abs(f * M - i - .5), up = d < 2.5 ? Math.cos(d / 2.5 * Math.PI / 2) ** 2 * 9 : 0; once(`sl${k}${sw.toFixed(1)}`, () => new Bit([-w / 2, -18, w, 36], [[box(-w / 2, -18, w, 36, 4), k ? C.ink : C.white]], 2.5)).draw(g, T.x + (i + .5) * sw, ty - up); });
       const bob = S.held ? 1.25 : 1 + .05 * Math.sin(c * 4); once("knob", () => new Bit([-30, -30, 60, 60], [[ring(0, 0, 29), C.ink], [ring(0, 0, 24), C.hot], [sv("M-8-7l-8 7 8 7M8-7l8 7-8 7"), C.white, { line: 5 }]], 6, 1.4)).draw(g, kx, ty, 0, bob);
-      if (!this.used && (all && S.all === 1)) { const q = Math.sin(c * 2.2) * 34; poker().draw(g, kx - 34 + q * .9, ty - 20, -Math.PI / 2 + .1, .3); }
-      if (!S.held && +$("cut").value !== K) $("cut").value = K;
+      if (this.point > .01) { const q = Math.sin(c * 2.2) * 30; poker().draw(g, kx - 34 + q * .9, ty - 20 - (1 - this.point) * 620, -Math.PI / 2 + .1, .3); }
+      if (!S.held) $("cut").value = f;
       // one sentence
-      put("try1", S.held ? "Let go" : "Try it"); $("at").classList.toggle("less", !!(S.held || this.hand)); if (S.held) return put("at", `Kill it ${r.at}?`); if (all) return put("at", `${Math.max(14, K)} kills. 0\u00a0went wrong.`);
-      if (this.hand) { if (act > .02 && !this.hand.told) { this.hand.told = 1; talk(kind); } return put("at", act > .02 ? DO[kind] : `Killed ${past(r.at)}.`); } put("at", act > .3 ? "A new one goes on.\nPaid once." : dead ? "It dies while it pays." : "It is paying.");
+      put("try1", S.held ? "Let go" : "Try it"); $("at").classList.toggle("less", !!(S.held || this.hand)); if (S.held) return put("at", `Kill it at the ${AT[here.type]}?`); if (all) return put("at", `${Math.max(14, K)} kills.\n0\u00a0went wrong.`);
+      if (this.hand && !dead) return put("at", `Kill it at the ${AT[place(this.hand.k).type]}.`); if (this.hand) { if (act > .02 && !this.hand.told) { this.hand.told = 1; talk(kind); } return put("at", act > .02 ? DO[kind] : `Killed ${past(r.at)}.`); } put("at", act > .3 ? "A new one goes on.\nPaid once." : dead ? "It dies while it pays." : "It is paying.");
     } };
 
   /* ---- 2: take one part out ---- */
@@ -143,13 +153,13 @@
   function paint(s, dt) { const g = s.g; F.back(g, c, 0); s.it.draw(g, s.boxes, dt, c, F.V); }
   /* ---- the steps. i: the page, p: how far its story is then, way: [seconds, p] on the way there, say: what the voice tells. The first step of a page lays its sheet on the last one, and plays on ---- */
   const STEPS = [{ i: -1, p: 0 },
-    { i: 0, p: .398, way: [[0, 0], [1.7, .2], [3.5, .398]], say: "k1" }, { i: 0, p: .7999, way: [[0, .398], [3.4, .7999]], say: "k2" }, { i: 0, p: 1, way: [[0, .8], [3.6, 1]], say: "k3" },
+    { i: 0, p: .398, way: [[0, 0], [1.7, .2], [3.5, .398]], say: "k1" }, { i: 0, p: .7999, way: [[0, .398], [3.4, .7999]], say: "k2" }, { i: 0, p: 1, way: [[0, .8], [5, 1]], say: "k3" },
     { i: 1, p: .375, way: [[0, .0001], [3, .375]], say: "p1" }, { i: 1, p: .875, way: [[0, .5001], [3, .875]], say: "p2" },
     { i: 2, p: .46, way: [[0, .03], [1, .03], [3.4, .46]], say: "c1" }, { i: 2, p: .94, way: [[0, .53], [2.8, .94]], say: "c2" }], SHEET = .95;
   const mine = [0, 1, 2].map((i) => STEPS.filter((s) => s.i === i)), START = [0, 1, 2].map((i) => STEPS.findIndex((s) => s.i === i)); STEPS.forEach((s) => { if (s.i >= 0) s.k = mine[s.i].indexOf(s) / (mine[s.i].length - 1); });
   const level = (s) => { if (s.i < 0) return 0; const e = slides[s.i].sec; return e.offsetTop + s.k * (e.offsetHeight - vh * (s.i < 2 ? 2 : 1)); };   // where the scrollbar stands at a step
   let cur = 0, move = null, own = 0, idle = 0;
-  const film = () => document.body.classList.contains("film"), free = () => { kill.hand = null; kill.drag = 0; part.hand = cash.hand = false; };
+  const film = () => document.body.classList.contains("film"), free = () => { kill.hand = null; kill.drag = null; part.hand = cash.hand = false; };
   const roll = (y) => { own = y; scrollTo({ top: y, behavior: "instant" }); };
   function rest(n) { cur = n; move = null; slides.forEach((s, i) => { const a = STEPS[n]; s.it.p = i === a.i ? a.p : i < a.i ? mine[i].at(-1).p : 0; }); dashes(); }
   const to = (n, sheet) => { const b = STEPS[n], len = b.way.at(-1)[0]; move = { n, y0: scrollY, y1: level(b), t: 0, sheet, way: b.way, len: sheet + len, rate: 1 }; if (sheet) slides[b.i].it.p = b.way[0][1]; else talk(b.say); cur = n; dashes(); };
@@ -188,7 +198,7 @@
     if (!still && !move) { if (Math.abs(scrollY - own) > 2) { idle = own === scrollY ? idle : n; own = scrollY; } else if (idle && n - idle > 160) { idle = 0; let b = 0; STEPS.forEach((s, i) => { if (Math.abs(level(s) - scrollY) < Math.abs(level(STEPS[b]) - scrollY)) b = i; }); roll(level(STEPS[b])); if (b !== cur) { free(); rest(b); } } }
     if (!still) { const f = clamp(1 - top[0] / vh), v = f > 0 && f < 1 ? `translateY(${(-f * vh * .09).toFixed(1)}px)` : ""; if (stage.style.transform !== v) stage.style.transform = head.style.transform = v; }
     slides.forEach((s, i) => {
-      const next = i < 2 ? top[i + 1] : 1e9, f = i < 2 && !still ? clamp(1 - next / vh) : 0, v = f > 0 && f < 1 ? `translateY(${(-f * 9).toFixed(2)}%)` : ""; if (s.pin.style.transform !== v) s.pin.style.transform = v; if (still) s.it.p = 1; const a = STEPS[cur], on = still || !!s.it.hand || !!s.it.drag || a.i === i && a === mine[i].at(-1) && (!move || move.t > move.len - .5); if (s.it.on !== on) { s.it.on = on; s.sec.classList.toggle('try', on); }
+      const next = i < 2 ? top[i + 1] : 1e9, f = i < 2 && !still ? clamp(1 - next / vh) : 0, v = f > 0 && f < 1 ? `translateY(${(-f * 9).toFixed(2)}%)` : ""; if (s.pin.style.transform !== v) s.pin.style.transform = v; if (still) s.it.p = 1; const a = STEPS[cur], on = still || !!s.it.hand || s.it.drag != null || a.i === i && a === mine[i].at(-1) && (!move || move.t > move.len - .5); if (s.it.on !== on) { s.it.on = on; s.sec.classList.toggle('try', on); }
       if (top[i] >= vh - 1 || i < 2 && next < vh * .5 || top[i] + s.sec.offsetHeight < 2) return; paint(s, dt);
     });
   }
@@ -211,13 +221,13 @@
   }
   setTimeout(ahead, 60);
   const hold = (it, v) => { it.hand = v; };
-  const cut = $("cut"), die = (k) => { hush(); kill.drag = 0; kill.used = true; hold(kill, { k: clamp(Math.round(k), 1, N), t: 0 }); }; cut.max = N;
-  cut.oninput = () => { if (!kill.drag) hush(); kill.hand = null; kill.drag = +cut.value; cut.setAttribute("aria-valuetext", D.kills[cut.value - 1].at); }; cut.onchange = () => die(+cut.value); $("now").onclick = () => die(kill.hand ? kill.hand.k : kill.now(0).at);
+  const cut = $("cut"), die = (k) => { hush(); kill.drag = null; kill.used = true; hold(kill, { k: clamp(Math.round(k), 1, N), t: 0 }); };
+  cut.oninput = () => { if (kill.drag == null) hush(); kill.hand = null; kill.drag = +cut.value; cut.setAttribute("aria-valuetext", D.kills[Math.round(back(from01(kill.drag))) - 1].at); }; cut.onchange = () => die(back(from01(+cut.value))); $("now").onclick = () => die(kill.hand ? kill.hand.k : back(kill.x));
   document.querySelectorAll("[data-part]").forEach((b) => b.onclick = () => { const m = part.m === b.dataset.part && b.getAttribute("aria-pressed") === "false" ? "on" : b.dataset.part; hold(part, true); part.pick(m); part.t = 0; talk(TOLD[m]); });
   document.querySelectorAll("[data-way]").forEach((b) => b.onclick = () => { hold(cash, true); cash.pick(b.dataset.way); cash.t = 0; talk(b.dataset.way); });
   document.querySelector(".down").onclick = (e) => { e.preventDefault(); still ? $("kill").scrollIntoView() : step(1); };
   part.pick("on"); cash.pick("naive"); addEventListener("resize", () => was = ""); document.fonts?.ready.then(() => was = ""); document.fonts?.load(MONO(20)); if (still) kill.hand = { k: 14, t: 9 };
   requestAnimationFrame((n) => { last = n; frame(n); });
   /** for the tests: a page as it is at p of its story, or after a hand chose something, some seconds ago */
-  window.meshloopSim = { slides, kill, part, cash, STEPS, go, get cur() { return cur; }, get moving() { return !!move; }, get voice() { return { told, asleep, on: voice, plays: !au.paused && au.currentTime > 0 }; }, at(id, p, choice, t = 9) { fit(); const s = slides.find((x) => x.id === id), it = s.it; it.p = p; it.hand = null; if (choice != null) { if (it === kill) it.hand = { k: choice, t }; else { it.hand = true; it.pick(choice); it.t = t; } } if (it === kill) it.end = 0; c = 2 + p * 9; paint(s, 0); } };
+  window.meshloopSim = { slides, kill, value: (k) => part01(X(k)), part, cash, STEPS, go, get cur() { return cur; }, get moving() { return !!move; }, get voice() { return { told, asleep, on: voice, plays: !au.paused && au.currentTime > 0 }; }, at(id, p, choice, t = 9) { fit(); const s = slides.find((x) => x.id === id), it = s.it; it.p = p; it.hand = null; if (choice != null) { if (it === kill) it.hand = { k: choice, t }; else { it.hand = true; it.pick(choice); it.t = t; } } if (it === kill) it.end = 0; c = 2 + p * 9; paint(s, 0); } };
 })();
