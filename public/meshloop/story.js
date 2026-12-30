@@ -88,7 +88,8 @@
     sea(2, "b1", -150, C.back[0], 24, 210, 1, .21, c); sea(1, "b2", -78, C.back[1], 20, 170, 2.6, .28, c);
     if (from >= 0 && gone < .8) group(from, fa, c, gone / .8); group(i, a, c, 0);
     sea(0, "f1", -38, C.front[0], 15, 150, .6, .36, c); sea(-1, "f2", 24, C.front[1], 14, 130, 3.4, .44, c); sea(-2, "f3", 78, C.front[2], 12, 110, 5, .5, c); if (!V.wide) { g.fillStyle = C.front[2]; g.fillRect(0, V.gy + 340, V.W, V.H); }
-    if (from >= 0 && gone < .4) words(from, 9, gone / .4);   // one sentence at a time words(i, a, 0);
+    if (from >= 0 && gone < .4) words(from, 9, gone / .4);
+    words(i, a, 0);   // one sentence at a time: the old one is gone before this one comes
   }
 
   /* ---- one push, one sheet ---- */
