@@ -434,3 +434,20 @@ def test_the_same_test_on_your_own_machine(typed, charges, tmp_path, monkeypatch
     )
     assert "every checksum is right" in check.stdout and "charges in the ledger: 1" in check.stdout
     assert "has a start in the log: yes" in check.stdout
+
+
+def test_the_recording_is_a_real_run(tmp_path):
+    """What the page plays first came from this function, and meshloop accepts its log."""
+    recorded = json.loads((ORDER_PY.parent / "recorded.json").read_text())
+    crash, last, plain = recorded["crash"], recorded["answer"], recorded["control"]
+    assert [(p["signal"], p["exit_code"]) for p in crash["processes"]] == [("SIGKILL", -9)]
+    assert not recorded["resume"]["processes"][0]["result"]["finished"]
+    assert last["processes"][0]["result"]["finished"]
+    assert last["log"].startswith(recorded["resume"]["log"]) and recorded["resume"]["log"].startswith(crash["log"])
+    assert (what(last["ledger"]).count("charge"), what(plain["ledger"]).count("charge")) == (1, 2)
+    (tmp_path / "log").mkdir()
+    (tmp_path / "log" / last["log_name"]).write_text(last["log"])
+    (tmp_path / "ledger.jsonl").write_text(last["ledger"])
+    check = subprocess.run([sys.executable, "-B", str(ORDER_PY), "check", str(tmp_path)], capture_output=True, text=True)
+    assert "every checksum is right" in check.stdout, check.stderr
+    assert "charges in the ledger: 1" in check.stdout
