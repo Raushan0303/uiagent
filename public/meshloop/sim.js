@@ -73,45 +73,47 @@
     },
     reset() { this.calls = []; this.answered = this.lost = 0; this.now = 0; this.idle = -1.5; this.poke = null; this.fx.all.length = 0; this.m?.forEach((m, i) => { if (!m.up) this.flip(i); Object.assign(m, { st: "closed", row: 0, times: 0, tests: 0, closed: undefined, fell: 9 }); }); this.fx.all.length = 0; } };
 
-  const attacks = window.meshloopAttacks({ hand, burst, bubble, face, put, still, sound: { talk: (id, from) => talk(id, from), at: (id) => told !== id || !voice || asleep || au.ended || film() ? -1 : au.paused ? 0 : au.currentTime } });
+  const attacks = window.meshloopAttacks({ hand, burst, bubble, face, put, still, sound: { load: (ids) => load(ids), talk: (id, from) => talk(id, from), at: (id) => told !== id || !voice || asleep || au.ended || film() ? -1 : au.paused ? 0 : au.currentTime } });
 
   /* ---- the pages: each is a sheet that slides over the last one ---- */
-  let c = 2, last = 0, was = "", vh = 1, pull = 0;
+  let c = 2, last = 0, was = "", vh = 1, pull = 0, at8 = 0;
   const slides = [["attacks", attacks], ["models", models]].map(([id, it]) => { const sec = $(id), cv = sec.querySelector("canvas"); return { id, it, sec, cv, g: cv.getContext("2d"), pin: sec.querySelector(".pin"), words: sec.querySelector(".in"), tear: sec.querySelector(".tear") }; }), stage = $("stage"), head = document.querySelector(".top");
   function fit() {
     const [W, H] = F.px, u = F.k / F.dpr; for (const s of slides) { s.cv.width = W; s.cv.height = H; s.g.k = s.g.u = F.k; s.sec.style.setProperty("--u", u + "px");
       const t = s.tear, g = t.getContext("2d"), v = F.V.W; t.width = W; t.height = Math.round(80 * F.k); g.k = g.u = F.k; g.setTransform(F.k, 0, 0, F.k, 0, 0); torn("sheet", v + 90, 60, C.sky[0], 7, 120, 4).draw(g, v / 2, 22); }
     $("snd").style.setProperty("--u", u + "px");
   }
-  function paint(s, dt) { const g = s.g, y = slides[cur - 1] === s ? pull : 0; F.back(g, c, 0); g.save(); g.translate(0, -y); s.it.size(F.V); if (dt) s.it.step(dt); s.it.draw(g, c, F.V); g.restore(); const v = Math.abs(y) > .3 ? `translateY(${(-y * F.k / F.dpr).toFixed(1)}px)` : ""; if (s.words.style.transform !== v) s.words.style.transform = v; }
+  function paint(s, dt) { const g = s.g, y = slides[cur - 1] === s ? pull : 0; F.back(g, c, 0); g.save(); flat ? g.translate(-y, 0) : g.translate(0, -y); s.it.size(F.V); if (dt) s.it.step(dt); s.it.draw(g, c, F.V); g.restore(); const v = Math.abs(y) > .3 ? `translate${flat ? "X" : "Y"}(${(-y * F.k / F.dpr).toFixed(1)}px)` : ""; if (s.words.style.transform !== v) s.words.style.transform = v; }
 
   /* ---- one scroll, one page ---- */
   const LAST = slides.length, SLIDE = .85, say = () => cur ? slides[cur - 1].it.line?.() ?? "s2" : "", level = (n) => n ? slides[n - 1].sec.offsetTop : 0, film = () => document.body.classList.contains("film");
   let cur = 0, move = null, own = 0, idle = 0, queue = 0, live = 0;
-  const tug = (d) => { pull = clamp(pull + d, -90, 90); }, roll = (y) => { own = y; scrollTo({ top: y, behavior: "instant" }); };
+  let flat = false; const turns = (d) => cur === 1 && !move && attacks.turns(d), tug = (d) => { flat = turns(Math.sign(d)); pull = clamp(pull + d, -90, 90); }, roll = (y) => { own = y; scrollTo({ top: y, behavior: "instant" }); };
   function to(n) { if (n === cur) return; const down = n > cur; move = { y0: scrollY, y1: level(n), t: 0 }; cur = n; hush(); if (n && down) { const it = slides[n - 1].it; it.idle = Math.min(it.idle, -1.2); } if (n) slides[n - 1].it.rest?.(); move.say = down; marks(); }
   /** a scroll while a page is still coming makes it come faster, and the next one follows */
-  function step(d) { tug(d * 46); if (move) queue = d; else to(clamp(cur + d, 0, LAST)); }
+  function step(d) { tug(d * 46); if (move) queue = d; else if (turns(d)) { live = .1; attacks.turn(d); marks(); } else to(clamp(cur + d, 0, LAST)); }
   function go(id) { queue = 0; to(slides.findIndex((s) => s.id === id) + 1); }
   /** a page has come to rest */
   function here(speak) { const it = slides[cur - 1].it; if (it.enter) it.enter(); else if (speak) talk(say()); }
-  function run(dt) { if (!move) return; const m = move; m.t = Math.min(SLIDE, m.t + dt * (queue ? 2.2 : 1)); roll(mix(m.y0, m.y1, io(m.t / SLIDE))); if (m.t < SLIDE) return; move = null; const d = queue; queue = 0; if (d) to(clamp(cur + d, 0, LAST)); if (!move && cur) here(m.say); }
+  function run(dt) { if (!move) return; const m = move; m.t = Math.min(SLIDE, m.t + dt * (queue ? 2.2 : 1)); roll(mix(m.y0, m.y1, io(m.t / SLIDE))); if (m.t < SLIDE) return; move = null; const d = queue; queue = 0; const on = d && turns(d); if (d && !on) to(clamp(cur + d, 0, LAST)); if (on) { live = .1; attacks.turn(d); } else if (!move && cur) here(m.say); marks(); }
 
   /* ---- the voice. A browser gives no sound before the first press, so until then a button asks for it ---- */
   const au = new Audio(), snd = $("snd"); let told = "", voice = true, asleep = false; au.preload = "auto";
   const label = () => { snd.classList.toggle("ask", voice && asleep); snd.classList.toggle("off", !voice); snd.setAttribute("aria-label", voice && !asleep ? "Turn the voice off" : "Turn the voice on"); };
   function hush() { told = ""; au.pause(); }
-  function talk(id, from = 0) { au.pause(); told = id; if (!voice || film()) return; au.src = `/meshloop/say/${id}.m4a`; if (from) au.currentTime = from; au.play().then(() => { asleep = false; label(); }).catch((e) => { if (e.name === "NotAllowedError") { asleep = true; label(); } }); }
+  /** the next sentences are fetched before their turn: no silence while one loads */
+  const clip = {}, load = (ids) => { for (const id of ids) if (!clip[id]) { const url = clip[id] = `/meshloop/say/${id}.m4a`; fetch(url).then((r) => r.ok ? r.blob() : Promise.reject()).then((b) => { clip[id] = URL.createObjectURL(b); }).catch(() => { clip[id] = ""; }); } };
+  function talk(id, from = 0) { au.pause(); told = id; if (!voice || film()) return; au.src = clip[id] || `/meshloop/say/${id}.m4a`; if (from) au.currentTime = from; au.play().then(() => { asleep = false; label(); }).catch((e) => { if (e.name === "NotAllowedError") { asleep = true; label(); } }); }
   snd.onclick = () => { if (asleep) return talk(told || say()); voice = !voice; label(); if (voice) talk(say()); else au.pause(); };
   for (const k of ["pointerup", "touchend", "keydown"]) addEventListener(k, (e) => { if (asleep && voice && told && !e.target.closest?.("#snd")) talk(told); }, { passive: true });
   document.addEventListener("visibilitychange", () => { if (document.hidden) au.pause(); });
 
   const side = $("steps"); side.replaceChildren(...slides.map(() => document.createElement("i")));
-  function marks() { document.body.classList.toggle("inside", cur > 0); [...side.children].forEach((e, j) => e.className = j < cur ? "on" : ""); $("next").classList.toggle("last", cur === LAST); }
+  function marks() { document.body.classList.toggle("inside", cur > 0); [...side.children].forEach((e, j) => e.className = j < cur ? "on" : ""); $("next").classList.toggle("last", cur === LAST); $("next").classList.toggle("side", turns(1)); }
 
   function frame(n) {
     requestAnimationFrame(frame); const dt = Math.min(.05, (n - last) / 1000); last = n; if (!F.V.W) return;   // the fonts are still on their way, and the page has no size yet
-    if (document.hidden || film()) { if (!au.paused) hush(); if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } live = Math.max(0, live - dt); c += still && !live ? 0 : dt; pull *= Math.exp(-dt * 7.5); document.body.classList.toggle("rest", !move);
+    if (document.hidden || film()) { if (!au.paused) hush(); if (stage.style.transform) stage.style.transform = head.style.transform = ""; return; } live = Math.max(0, live - dt); c += still && !live ? 0 : dt; pull *= Math.exp(-dt * 7.5); document.body.classList.toggle("rest", !move); if (cur === 1 && attacks.i !== at8) { at8 = attacks.i; marks(); }
     const key = F.px + "|" + F.k; if (key !== was) { was = key; fit(); if (!still && !move) roll(level(cur)); } vh = slides[0].pin.offsetHeight; if (!still) run(dt); const top = slides.map((s) => s.sec.getBoundingClientRect().top);
     // the scrollbar itself, or a jump of the browser: take the nearest page
     if (!still && !move) { if (Math.abs(scrollY - own) > 2) { idle = own === scrollY ? idle : n; own = scrollY; } else if (idle && n - idle > 160) { idle = 0; let b = 0; for (let i = 0; i <= LAST; i++) if (Math.abs(level(i) - scrollY) < Math.abs(level(b) - scrollY)) b = i; roll(level(b)); if (b !== cur) { cur = b; hush(); marks(); if (b) { slides[b - 1].it.rest?.(); here(false); } } } }
@@ -123,14 +125,14 @@
      or a pull that has died away and grows again */
   let heard = 0, low = 0, peak = 0, grows = 0, used = false, sum = 0, since = -1e4, way = 0;
   addEventListener("wheel", (e) => {
-    if (still || film() || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); const n = performance.now(), d = Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1), to = Math.sign(e.deltaY); if (!d) return;
+    const over = Math.abs(e.deltaX) > Math.abs(e.deltaY); if (still || film() || e.ctrlKey || over && cur !== 1) return; e.preventDefault(); const D = over ? e.deltaX : e.deltaY, n = performance.now(), d = Math.abs(D) * (e.deltaMode ? 30 : 1), to = Math.sign(D); if (!d || over && !turns(to)) return;
     grows = low < peak * .6 && d > low * 1.6 + 2 ? grows + 1 : 0; const t = n - since, again = to !== way && d > 3 || t > 420 && (n - heard > 150 || grows > 1);
     if (again) { used = false; sum = 0; peak = low = d; grows = 0; } heard = n; way = to; if (d > peak && !grows) peak = low = d; else if (!grows) low = Math.min(low, d); sum += to * d; tug(to * Math.min(d, 60) * .16);
     if (!used && Math.abs(sum) > 4) { used = true; since = n; step(to); }
   }, { passive: false });
   let finger = null; addEventListener("touchstart", (e) => { const p = e.touches[0]; finger = e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null; }, { passive: true });
-  addEventListener("touchmove", (e) => { if (still || film() || e.touches.length > 1) return; if (e.cancelable) e.preventDefault(); if (!finger) return; const y = finger.y - e.touches[0].clientY, x = finger.x - e.touches[0].clientX; if (Math.abs(y) > Math.abs(x)) pull = clamp(y * 1.5, -60, 60); if (Math.abs(y) > 26 && Math.abs(y) > Math.abs(x)) { finger = null; step(Math.sign(y)); } }, { passive: false });
-  addEventListener("keydown", (e) => { if (still || film() || e.altKey || e.ctrlKey || e.metaKey) return; const k = e.key, b = e.target.closest?.("button,a"), d = k === "ArrowDown" || k === "PageDown" || k === " " && !e.shiftKey && !b ? 1 : k === "ArrowUp" || k === "PageUp" || k === " " && !b ? -1 : 0; if (d) { e.preventDefault(); if (!e.repeat) step(d); } });
+  addEventListener("touchmove", (e) => { if (still || film() || e.touches.length > 1) return; if (e.cancelable) e.preventDefault(); if (!finger) return; const y = finger.y - e.touches[0].clientY, x = finger.x - e.touches[0].clientX; const over = Math.abs(x) > Math.abs(y), v = over ? x : y; if (over && !turns(Math.sign(x))) return; flat = turns(Math.sign(v)); pull = clamp(v * 1.5, -60, 60); if (Math.abs(v) > 26) { finger = null; step(Math.sign(v)); } }, { passive: false });
+  addEventListener("keydown", (e) => { if (still || film() || e.altKey || e.ctrlKey || e.metaKey) return; const k = e.key, b = e.target.closest?.("button,a"), d = k === "ArrowDown" || k === "PageDown" || k === " " && !e.shiftKey && !b ? 1 : k === "ArrowUp" || k === "PageUp" || k === " " && !b ? -1 : k === "ArrowRight" && turns(1) ? 1 : k === "ArrowLeft" && turns(-1) ? -1 : 0; if (d) { e.preventDefault(); if (!e.repeat) step(d); } });
   $("next").onclick = () => step(1); if (!still) document.documentElement.classList.add("step"); document.querySelector(".down").onclick = (e) => { e.preventDefault(); still ? $("attacks").scrollIntoView() : step(1); };
 
   /* ---- the hands of the visitor ---- */
@@ -146,7 +148,7 @@
     if (!F.V.W) return setTimeout(ahead, 200); fit(); const pile = [], see = (s) => { for (const b of wanted(() => { F.back(s.g, 0, 0); s.it.draw(s.g, 1, F.V); })) if (!pile.includes(b)) pile.push(b); };
     attacks.ahead(F.V, () => see(slides[0])); pile.push(poker(), badge("×", "#a92508"), tick(1.4));
     models.size(F.V); models.flip(0); models.flip(1); models.flip(2); for (let i = 0; i < 300; i++) { if (i === 160) models.flip(0); models.step(.05); if (!(i % 3)) see(slides[1]); }
-    for (const b of pile) b.bake(F.k); models.reset(); pull = 0; if (cur === 1) here(true); for (const i of ["yes", "no"]) $(i).was = null;
+    for (const b of pile) b.bake(F.k); models.reset(); pull = 0; load(["n1", "b1", "x1"]); if (cur === 1) here(true); for (const i of ["yes", "no"]) $(i).was = null;
   }
   setTimeout(ahead, 60);
   addEventListener("resize", () => was = ""); document.fonts?.ready.then(() => was = ""); requestAnimationFrame((n) => { last = n; frame(n); });

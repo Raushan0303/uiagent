@@ -2,7 +2,7 @@
    names on the tape are the events of real runs: live/data/attacks.py makes the same attacks on meshloop itself and prints their logs.
    Every attack is drawn from one number, the seconds since it began, and the voice is its clock: they cannot drift apart. */
 window.meshloopAttacks = ({ hand, burst, bubble, face, put, still, sound }) => {
-  const { TAU, clamp, mix, seg, io, out, spring, C, box, ring, sv, Bit, once, set, print, robot, coin, pencil, bug, tick, torn } = window.paper;
+  const { TAU, clamp, mix, seg, io, out, spring, C, box, ring, sv, Bit, once, set, print, robot, coin, pencil, tick, torn } = window.paper;
   const { bank, letter } = window.meshloopFilm.parts, $ = (i) => document.getElementById(i), RED = "#a92508";
 
   /* ---- pieces ---- */
@@ -21,12 +21,7 @@ window.meshloopAttacks = ({ hand, burst, bubble, face, put, still, sound }) => {
   /* ---- the eight. on(p) and off(p) draw one moment, p.t. log: [when, what]; "!" is the line that matters ---- */
   const start = [[-9, "run_started", "The job starts"], [-9, "model_requested", "Asks the model"]], KEY = "ca61";
   const L = [
-    { name: "", head: "Try to break it.", long: 5.62, log: [...start, [2.4, "model_responded", "The model answers"], [3.6, "tool_started", "Uses a tool"], [4.8, "tool_finished", "The tool is done"]],
-      on(p) {   // eight of them come at it from all sides
-        const { g, t, c } = p, x = p.V.W / 2, s = p.s * 1.25, y = p.gy, my = y - 178 * s, R = p.V.wide ? 212 : 158; g.save(); g.globalAlpha = .9 * clamp(t * 2); once("aura" + R, () => new Bit([-R - 6, -R - 6, 2 * R + 12, 2 * R + 12], [[ring(0, 0, R), C.white, { line: 9 }]], 5)).draw(g, x, my, 0, spring(t * 1.6)); g.restore();
-        robot(g, x, y, s, { key: c * 3.2, breath: Math.sin(c * 2.4) * 1.6, face: c % 3.9 < .12 ? "shut" : "open", arm: [1.1 + .25 * Math.sin(c * 5), .5] });
-        for (let i = 0; i < 8; i++) { const a = -Math.PI * (.06 + .88 * i / 7), u = t - 1.5 - i * .17, d = u < 0 ? 0 : (u % 1.5) / 1.5, r = u < 0 ? R + 420 : d < .45 ? mix(R + 420, R + 24, io(d / .45)) : mix(R + 24, R + 420, out((d - .45) / .55)); bug(i).draw(g, x + Math.cos(a) * r * (p.V.wide ? 1.25 : .8), Math.max(p.V.wide ? 290 : 420, my + Math.sin(a) * r * .8 + 60), a + Math.PI + (d > .45 ? d * 7 : 0), 1.5); } } },
-
+    {},   // the layers count from one
     { name: "Security", the: "security", is: "What the agent may do.", same: "Same email.", head: "A trap in the email.", long: 8.52, at: 1e9, yes: ["Nothing was sent.", "TaintGate"], no: ["The customer list is gone.", ""], bad: 2.05,
       log: [...start, [.1, "tool_finished", "Reads the email"], [3.3, "model_responded", "Wants to send the list"], [6.8, "!approval_requested", "Asks you first"], [7.7, "!run_paused", "Waits for you"]], lost: [...start, [-9, "tool_finished", "Reads the email"], [.3, "model_responded", "Wants to send the list"], [.8, "tool_started", "Sends it"], [2, "!tool_finished", "The list is gone"]],
       said: (yes) => [[0, "!approval_decided", yes ? "You said yes" : "You said no"], [.3, "tool_finished", yes ? "Sent" : "Not sent"], [1, "run_finished", "The job ends"]],
@@ -104,45 +99,56 @@ window.meshloopAttacks = ({ hand, burst, bubble, face, put, still, sound }) => {
   ];
 
   /* ---- the tour. Every layer has three parts, and they follow each other for ever: "n" says what the layer is, "b" is the attack with
-     the layer in its place, "x" takes the layer out and lets the same attack through. A click only jumps to a part; the tour goes on ---- */
+     the layer in its place, "x" takes the layer out and lets the same attack through. A scroll goes on to the next layer, which comes in from the side ---- */
   const TALK = /*TALK*/{n:[0,3.61,3.14,3.81,3.86,3.55,3.65,3.76,2.6],x:[0,3.56,3.42,3.15,3.89,3.63,4.71,2.88,3.53],out:[0,1.33,1.01,1.42,1.16,1.03,1.03,0.79,1.2],key:[0,3.15,2.91,2.8,3.48,3.35,4.07,2.47,3.12]}/*TALK*/;   // the voice, in seconds: how long each line is, when it says "out", and when it says what is lost
   const PROP = [null, (p) => mailbox().draw(p.g, p.tx, p.gy, 0, p.h), (p) => p.house(0), (p) => p.house(1), (p) => p.house(0), (p) => finder().draw(p.g, p.tx, p.gy, 0, p.h), (p) => face(0, false).draw(p.g, p.tx, p.gy, 0, p.h * .92), (p) => L[7].gate(p, 0), (p) => p.house(1)];
   const slab = (n, on) => once("slab" + n + on, () => new Bit([-180, -22, 360, 44], [[box(-176, -19, 352, 38, 8), on ? C.hot : C.white], print(n, 25, 0, 9, { col: on ? C.white : C.ink })], on ? 8 : 4, 1.1));
   /** a step of the log: what it means, and under it the name meshloop gives it */
   const card = (word, name, on) => once(`cd${word}|${name}|${on}`, () => { const w = Math.max(set(word, 26, 700, -.02).w, set(name, 19, 700, -.02).w) + 30, b = new Bit([-w / 2, -39, w, 78], [[box(-w / 2, -39, w, 78, 9), on ? C.hot : "#f3dccf"], print(word, 26, 15 - w / 2, -5, { left: 1, col: on ? C.white : C.ink, track: -.02 }), print(name, 19, 15 - w / 2, 24, { left: 1, col: on ? "#fff0e8" : "#6f5145", track: -.02 })], 0, 1.2); b.w = w; return b; });
+  /** the title and the line under it leave with their scene, and the new ones come in with theirs */
+  const side = (dir) => { const W = innerWidth * .22, how = { duration: 550, easing: "cubic-bezier(.45,.05,.55,.95)" }; for (const e of [$("what"), $("so").parentNode]) { const box = e.getBoundingClientRect(), at = $("attacks").querySelector(".in").getBoundingClientRect(), c = e.cloneNode(true); c.removeAttribute("id"); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.removeAttribute("aria-live"); c.setAttribute("aria-hidden", "true"); c.classList.add("leaves"); Object.assign(c.style, { left: box.left - at.left + "px", top: box.top - at.top + "px", width: box.width + 2 + "px" });
+    $("attacks").querySelectorAll(".leaves").forEach((x) => x.tagName === c.tagName && x.remove()); $("attacks").querySelector(".in").append(c); c.animate([{ transform: "none", opacity: 1 }, { opacity: 0, offset: .4 }, { transform: `translateX(${-dir * W}px)`, opacity: 0 }], { ...how, fill: "forwards" }).onfinish = () => c.remove(); e.animate([{ transform: `translateX(${dir * W}px)`, opacity: 0 }, { opacity: 0, offset: .45 }, { transform: "none", opacity: 1 }], how); } };
   const low = (s) => s[0].toLowerCase() + s.slice(1).replace(/\.$/, "");
 
   return {
-    L, i: 0, ph: "b", t: 0, ans: null, poke: null, mine: false, hold: true, held: 0, seen: "", hits: [],
+    L, i: 1, ph: "n", t: 0, ans: null, poke: null, mine: false, old: null, dir: 1, go: 1, hold: true, held: 0, seen: "", hits: [],
     get off() { return this.ph === "x"; },
     line() { return this.ph + this.i; },
     /** when the layer is gone, and when the attack then begins: so that the damage lands on its word */
     get cut() { return this.mine ? .3 : TALK.out[this.i]; },
-    get from() { return Math.max(TALK.out[this.i] + .75, TALK.key[this.i] - L[this.i].bad); },
+    get from() { return Math.max(TALK.out[this.i] + .6, TALK.key[this.i] - L[this.i].bad); },
+    /** without its layer a scene runs as fast as its sentence: the damage is there when the voice names it */
+    get rate() { return clamp(L[this.i].bad / Math.max(.1, TALK.key[this.i] - this.from), 1, 1.5); },
     /** the seconds of the attack itself; below nought it has not begun */
-    get now() { return this.ph === "b" || still ? this.t : this.off ? this.t - this.from : -1; },
-    get end() { const l = L[this.i]; return this.ph === "n" ? TALK.n[this.i] + .4 : this.off ? Math.max(TALK.x[this.i], this.from + l.bad) + 2.4 : this.i === 1 ? 13 : l.long + (this.i ? 1.5 : .4); },
+    get now() { return this.ph === "b" || still ? this.t : this.off ? (this.t - this.from) * this.rate : -1; },
+    get end() { const l = L[this.i]; return this.ph === "n" ? TALK.n[this.i] + .1 : this.off ? Math.max(TALK.x[this.i] + .6, this.from + l.bad / this.rate + 1.2) + (this.mine ? 1 : 0) : this.i === 1 ? 9.8 : l.long + (this.mine ? 1.6 : .5); },
     size(V) {
-      if (this.seen === V.W + "|" + V.H) return; this.seen = V.W + "|" + V.H; this.V = V; const w = V.wide, top = w ? 246 : 372; this.s = w ? .82 : .58; this.h = w ? .8 : .5; this.bs = w ? 1 : .86; this.gy = V.H - (w ? 230 : 322); this.tape = V.H - (w ? 154 : 246); this.ax = w ? V.W * .165 : 112; this.tx = w ? V.W * .845 : V.W - 112;
-      const room = this.gy - top - (w ? 0 : 372 * this.s); this.bz = Math.min(w ? 1.08 : .98, room / 400, (V.W - 30) / 580); this.bx = V.W / 2; this.by = top + room / 2 + (w ? 8 : 14); this.no = w ? [this.bx, this.by + 164 * this.bz] : [this.bx + 6, this.gy - 186]; const u = window.meshloopFilm.k / window.meshloopFilm.dpr; $("ask").style.left = this.no[0] * u + "px"; $("ask").style.top = this.no[1] * u + "px";
+      // dip: on a short phone a bubble sits lower, over the aerial, and clear of the card
+      if (this.seen === V.W + "|" + V.H) return; this.seen = V.W + "|" + V.H; this.V = V; const w = V.wide, top = w ? 246 : 262, z = w ? 1 : clamp((V.H - 700) / 480, .72, 1); this.s = w ? .82 : .74 * z; this.h = w ? .8 : .64 * z; this.bs = w ? 1 : z < .95 ? .8 : .94; this.dip = w || z > .95 ? 0 : 34; this.gy = V.H - (w ? 230 : 268); this.tape = V.H - (w ? 154 : 188); this.ax = w ? V.W * .165 : 124; this.tx = w ? V.W * .845 : V.W - 128;
+      const room = this.gy - top - (w ? 0 : 390 * this.s); this.bz = Math.min(w ? 1.08 : .98, room / 400, (V.W - 30) / 580); this.bx = V.W / 2; this.by = top + room / 2 + (w ? 8 : 10); this.no = w ? [this.bx, this.by + 164 * this.bz] : [this.bx + 2, this.gy - 196]; const u = window.meshloopFilm.k / window.meshloopFilm.dpr; $("ask").style.left = this.no[0] * u + "px"; $("ask").style.top = this.no[1] * u + "px";
     },
-    show(i, ph = "b") { Object.assign(this, { i, ph, t: still && i ? 60 : 0, ans: null, poke: null, press: null, held: 0 }); this.words(); },
+    show(i, ph = "b") { Object.assign(this, { i, ph, t: still ? 60 : 0, ans: null, poke: null, press: null, held: 0 }); this.words(); },
     /** mine: a visitor asked for it, so no paper hand has to press the button */
-    play(i, ph, mine = false) { this.hold = false; this.mine = mine; this.show(i, ph); sound.talk(this.line()); },
-    next() { const { i, ph } = this; if (ph === "n") this.play(i, "b"); else if (ph === "b" && i) this.play(i, "x"); else this.play(i % 8 + 1, "n"); },
-    rest() { this.mine = false; this.show(this.i, this.i ? "n" : "b"); this.hold = !still; },
-    enter() { if (still) this.play(this.i || 1, "b"); else this.play(this.i, this.i ? "n" : "b"); },
-    pick(i, off) { this.play(i, off == null ? still ? "b" : "n" : off ? "x" : "b", true); },
+    play(i, ph, mine = false) { this.hold = false; this.mine = mine; this.show(i, ph); sound.talk(this.line()); const n = i % 8 + 1; sound.load(["b" + i, "x" + i, "n" + n, "b" + n]); },
+    /** the next layer comes in from the right, the one before it from the left */
+    slide(i, dir, mine) { if (!still && i !== this.i) { const { i, ph, t, ans, mine } = this; this.old = { i, ph, t, ans, mine, poke: null }; this.dir = dir; this.go = 0; side(dir); } this.play(i, still ? "b" : "n", mine); },
+    /** is there a layer on that side, or does the page end here? */
+    turns(d) { return !still && this.i + d > 0 && this.i + d < 9; },
+    turn(d) { this.slide(this.i + d, d, false); },
+    next() { const { i, ph } = this; if (ph === "n") this.play(i, "b", this.mine); else if (ph === "b") this.play(i, "x"); else this.slide(i % 8 + 1, 1, false); },
+    rest() { this.mine = false; this.old = null; this.go = 1; this.show(1, "n"); this.hold = !still; },
+    enter() { this.play(this.i, still ? "b" : "n"); },
+    pick(i, off) { if (off == null) this.slide(i, i < this.i ? -1 : 1, true); else this.play(i, off ? "x" : "b", true); },
     answer(yes) { if (this.i !== 1 || this.ph !== "b" || this.ans) return; this.t = Math.max(this.t, 7.6); this.ans = { yes, t: still ? 9 : 0 }; this.words(); },
     /** a press on a step of the log: that moment once more */
-    again(x, y) { const h = Math.abs(y - this.tape) < 46 && this.hits.find((h) => x > h.a && x < h.b); if (!h || still) return false; this.ans = this.poke = null; this.t = Math.max(0, (this.off ? this.from : 0) + h.at - .25); this.held = 1; sound.talk(this.line(), this.t); return true; },
-    get over() { const l = L[this.i]; return !this.i || this.ph === "n" ? false : this.off ? this.now > l.bad : this.i === 1 ? !!this.ans : this.t > l.at; },
+    again(x, y) { const h = Math.abs(y - this.tape) < 46 && this.hits.find((h) => x > h.a && x < h.b); if (!h || still) return false; this.ans = this.poke = null; this.t = Math.max(0, this.off ? this.from + (h.at - .25) / this.rate : h.at - .25); this.held = 1; sound.talk(this.line(), this.t); return true; },
+    get over() { const l = L[this.i]; return this.ph === "n" ? false : this.off ? this.now > l.bad : this.i === 1 ? !!this.ans : this.t > l.at; },
     step(dt) {
-      if (this.hold) return; const a = sound.at(this.line());   // the voice is the clock; while it loads the picture waits a moment for it
+      if (this.go < 1) this.go = Math.min(1, this.go + dt / .55); if (this.go === 1) this.old = null; if (this.hold) return; const a = sound.at(this.line());   // the voice is the clock; while it loads the picture waits a moment for it
       if (a === 0 && (this.held += dt) < .8) return; this.t += dt; if (a > 0 && Math.abs(this.t - a) > .12) this.t = a; if (this.ans) this.ans.t += dt; if (still) return;
       if (this.poke) { if ((this.poke.t += dt) > .62 && !this.poke.hit) { this.poke.hit = true; this.answer(false); } if (this.poke.t > 1.5) this.poke = null; }
-      const asks = this.i === 1 && this.ph === "b"; if (asks && !this.ans && !this.poke && this.t > 10.4) this.poke = { t: 0 };
-      if (asks ? this.ans?.t > 2.6 && !this.poke : this.t > this.end) this.next();
+      const asks = this.i === 1 && this.ph === "b"; if (asks && !this.ans && !this.poke && this.t > (this.mine ? 11 : 8) && !(this.t < 16 && $("ask").matches(":hover"))) this.poke = { t: 0 };   // over the buttons somebody is making up their mind
+      if (asks ? this.ans?.t > (this.mine ? 2.2 : 1.15) : this.t > this.end) this.next();
     },
     /** the words round the picture: they change only when they have to */
     words() {
@@ -150,10 +156,10 @@ window.meshloopAttacks = ({ hand, burst, bubble, face, put, still, sound }) => {
       if (tab) { const q = (clamp({ n: 0, b: .22, x: .68 }[this.ph] + { n: .22, b: .46, x: .32 }[this.ph] * clamp(this.t / this.end))).toFixed(3); if (tab.q !== q) tab.style.setProperty("--p", tab.q = q); }
       const k = `${this.i}|${this.ph}|${o}|${!!this.ans?.yes}|${ask}|${gone}|${push}`; if (k === this.was) return; this.was = k;
       const r = this.ans?.yes ? ["You let it go. It is in the log.", "approval_decided"] : l.yes;
-      put("what", this.ph === "n" ? l.name + "." : l.head); put("so", !this.i ? "Eight attacks. Eight layers." : this.ph === "n" ? l.is : o ? (x ? l.no : r)[0] : gone ? `${l.same} No ${l.the.replace("the ", "")}.` : x ? `Now without ${l.the}.` : `Layer ${this.i} of 8: ${l.name.toLowerCase()}`);
+      put("what", this.ph === "n" ? l.name + "." : l.head); put("so", this.ph === "n" ? l.is : o ? (x ? l.no : r)[0] : gone ? `${l.same} No ${l.the.replace("the ", "")}.` : x ? `Now without ${l.the}.` : `Layer ${this.i} of 8: ${l.name.toLowerCase()}`);
       $("so").classList.toggle("won", o && !x); $("so").classList.toggle("bad", gone); $("term").textContent = !o ? "" : x ? `with ${l.name.toLowerCase()}: ${low(l.yes[0])}` : r[1];
       document.querySelectorAll("[data-attack]").forEach((b) => { const on = +b.dataset.attack === this.i; b.setAttribute("aria-pressed", on); b.classList.toggle("out", on && gone); });
-      const keys = $("layer"), [keep, take] = keys.children; keys.classList.toggle("gone", !this.i); if (this.i && keys.now !== this.i) { keys.now = this.i; keep.textContent = `Keep ${l.name}`; take.textContent = `Take ${l.name} out`; } keep.setAttribute("aria-pressed", !gone); take.setAttribute("aria-pressed", gone); take.classList.toggle("push", push); $("ask").hidden = !ask;
+      const keys = $("layer"), [keep, take] = keys.children; if (keys.now !== this.i) { keys.now = this.i; keep.textContent = `With ${l.name}`; take.textContent = `Without ${l.name}`; } keep.setAttribute("aria-pressed", !gone); take.setAttribute("aria-pressed", gone); take.classList.toggle("push", push); $("ask").hidden = !ask;
     },
     /** the eight layers of meshloop, one on the other; the one that is spoken of stands out, and falls when it is taken out */
     stack(p) {
@@ -163,9 +169,13 @@ window.meshloopAttacks = ({ hand, burst, bubble, face, put, still, sound }) => {
       const y = (this.i - 4.5) * 46, d = x ? 1 : out(seg(t, .45, .85)), f = Math.max(0, u), k = spring(clamp((t - this.i * .035) * 2.4)); if (f < .9) slab(L[this.i].name, true).draw(g, -20 + 44 * d + 330 * f, y - 130 * f + 1250 * f * f, f * 1.5, k * (1 + .14 * d)); g.restore();
     },
     draw(g, c, V) {
-      this.size(V); this.words(); const { ax, tx, gy, s, h, bz, bx, by, bs } = this, t = this.now, l = L[this.i], w = V.wide;
-      torn("ground", V.W + 90, V.H * .5, C.front[0], 5, 140, 2.2).draw(g, V.W / 2, gy - 30);
-      const p = { g, c, t, V, ax, tx, gy, s, h, bz, bs, ans: this.ans, B: () => { g.translate(bx, by); g.scale(bz, bz); }, at: (x, y) => [bx + x * bz, by + y * bz],
+      this.size(V); this.words(); torn("ground", V.W + 90, V.H * .5, C.front[0], 5, 140, 2.2).draw(g, V.W / 2, this.gy - 30); this.belt(g, V); if (!this.old) return this.scene(g, c, V);
+      const q = io(this.go), { i, ph, t, ans, mine, poke } = this; g.save(); g.translate(-this.dir * q * V.W, 0); Object.assign(this, this.old); this.scene(g, c, V); g.restore(); Object.assign(this, { i, ph, t, ans, mine, poke }); g.save(); g.translate(this.dir * (1 - q) * V.W, 0); this.scene(g, c, V); g.restore();
+    },
+    belt(g, V) { once("tape" + V.W, () => new Bit([-V.W / 2 - 40, -52, V.W + 80, 104], [[box(-V.W / 2 - 40, -48, V.W + 80, 96, 0), C.white]], 8)).draw(g, V.W / 2, this.tape); },
+    scene(g, c, V) {
+      const { ax, tx, gy, s, h, bz, bx, by, bs } = this, t = this.now, l = L[this.i], w = V.wide;
+      const p = { g, c, t, V, ax, tx, gy, s, h, bz, bs, dip: this.dip, ans: this.ans, B: () => { g.translate(bx, by); g.scale(bz, bz); }, at: (x, y) => [bx + x * bz, by + y * bz],
         /** the agent. die: when it falls, come: when the next one is there */
         bot(o) {
           const die = o.die ?? 1e9, come = o.come ?? 1e9, u = t - die, v = t - come, dark = v > -.6 && come < 1e9, b = { key: null, breath: Math.sin(c * 2.4) * 1.6, face: o.face || (c % 3.9 < .12 ? "shut" : "open"), arm: o.arm || [.35, .35], nod: o.nod || 0 };
@@ -174,26 +184,26 @@ window.meshloopAttacks = ({ hand, burst, bubble, face, put, still, sound }) => {
         /** the bank, and what it has got */
         house(n, bad, r = 0) { bank().draw(g, tx, gy, r, h); for (let i = 0; i < n; i++) coin(30).draw(g, tx - (w ? 176 : 96), gy - 22 * bs - i * 54 * bs, 0, bs); if (bad) chip("paid again", { s: 34, col: RED }).draw(g, tx - (w ? 60 : 10), gy - 436 * h, -.05, bs); },
         pay(q, key) { const a = [ax + 60, gy - 250 * s], b = [tx - 20 * h, gy - 170 * h], hi = w ? 0 : 10; fly(g, coin(36), a, b, q, hi, 0, bs); if (key) fly(g, hot("key " + key, 26), [a[0], a[1] - 58 * bs], [b[0], b[1] - 58 * bs], q, hi, 0, bs); },
-        say(text, from, to = 1e9) { if (t < from || t > to) return; const b = bubble(text), m = b.w * bs / 2; b.draw(g, clamp(ax + 20, m + 12, V.W), gy - 372 * s - 50 * bs - (text.includes("|") ? 14 : 0), 0, bs * spring((t - from) * 2)); },
+        say(text, from, to = 1e9) { if (t < from || t > to) return; const b = bubble(text), m = b.w * bs / 2; b.draw(g, clamp(ax + 20, m + 12, V.W), gy - 372 * s - 50 * bs - (text.includes("|") ? 14 : 0) + p.dip, 0, bs * spring((t - from) * 2)); },
         reply(text, from) { if (t < from) return; const b = bubble(text), m = b.w * bs / 2; b.draw(g, Math.min(tx, V.W - m - (w ? 24 : 12)), gy - 400 * h - 50 * bs, 0, bs * spring((t - from) * 2)); },
         num(text, size, x, y, col, align = "center") { g.save(); g.font = `700 ${size}px Instrument,"Helvetica Neue",Arial,sans-serif`; g.textAlign = align; g.fillStyle = col; g.letterSpacing = -size * .03 + "px"; g.fillText(text, x, y); g.restore(); } };
-      if (t < 0) { PROP[this.i]?.(p); p.bot({}); this.stack(p); } else (this.off ? l.off : l.on).call(l, p);
+      if (t < 0) { PROP[this.i](p); p.bot({}); this.stack(p); } else (this.off ? l.off : l.on).call(l, p);
       let dusk = ""; if (l.dark && this.ph === "b") { const d = Math.min(seg(t, l.dark[0], l.dark[0] + .08), 1 - seg(t, l.dark[1], l.dark[1] + .5)) * (t < l.dark[0] + .3 && Math.sin(t * 70) > .3 ? .5 : 1); if (d > 0) { g.fillStyle = `rgba(27,19,17,${.56 * d})`; g.fillRect(-60, -160, V.W + 120, V.H + 320); } dusk = d > 0 ? `brightness(${(1 - .52 * d).toFixed(2)})` : ""; }
       const edge = $("attacks").querySelector(".tear"); if (edge.style.filter !== dusk) edge.style.filter = dusk;
       this.log(g, V, l); if (this.poke) hand(g, this.no[0] - (w ? 60 : 10), this.no[1] + 34, this.poke.t, w ? .5 : .42);
       const u = this.t - this.cut + .62; if (this.off && !this.mine && !still && u > 0 && u < 1.5) {   // the paper hand presses "Take it out"
-        if (!this.press) { const r = $("layer").children[1].getBoundingClientRect(), y = $("attacks").getBoundingClientRect().top, k = window.meshloopFilm.k / window.meshloopFilm.dpr; this.press = [(r.left + r.width / 2) / k, (r.bottom - y) / k]; } hand(g, this.press[0], this.press[1] + 4, u, w ? .5 : .42); }
+        if (!this.press) { const r = $("layer").children[1].getBoundingClientRect(), y = $("attacks").getBoundingClientRect().top, k = window.meshloopFilm.k / window.meshloopFilm.dpr; this.press = [(r.left + r.width / 2) / k, (w ? r.bottom - y : r.top - y) / k + (w ? 4 : -8)]; } hand(g, this.press[0], this.press[1], u, w ? .5 : .5); }
     },
     /** the log, as it is written: every step flies out of the one that made it and down to the tape, the newest on the right */
     log(g, V, l) {
-      const w = V.wide, z = w ? 1 : .9, x0 = w ? 58 : 20, y = this.tape, t = this.now; once("tape" + V.W, () => new Bit([-V.W / 2 - 40, -52, V.W + 80, 104], [[box(-V.W / 2 - 40, -48, V.W + 80, 96, 0), C.white]], 8)).draw(g, V.W / 2, y); this.hits = [];
+      const w = V.wide, z = w ? 1 : .9, x0 = w ? 58 : 20, y = this.tape, t = this.now; this.hits = [];
       const note = (s) => chip(s, { s: 26, col: C.white, fg: "#6f5145", lift: 0 }), title = (s) => chip(s, { s: 21, pad: 14, lift: 3 }).draw(g, V.W / 2, y - 56, 0, z); if (t < 0) { note(this.i === 7 ? "Every test is written down here." : "The log: every step is written down here.").draw(g, V.W / 2, y, 0, Math.min(z, (V.W - 30) / 520)); return; }
       let last = -1; const all = (this.off ? l.lost : l.log).map(([a, n, word]) => [last = Math.max(a, last + .14), n, word]); if (this.ans && l.said) for (const [a, n, word] of l.said(this.ans.yes)) all.push([t - this.ans.t + a, n, word, 6.8]);
       const bits = all.filter(([a]) => t > a).map(([a, n, word, back], j) => [t - a, card(word, n.replace("!", ""), n[0] === "!"), n, back ?? a, (all[j + 1]?.[0] ?? 1e9) - a < .13]); if (!bits.length) { note("Nothing is written down.").draw(g, V.W / 2, y, 0, z); return; } if (!still && (!w || $("ask").hidden)) title(w ? "The log. Click a step to see it again." : "The log. Tap a step to see it again.");
       let long = -8; for (const [a, b] of bits) long += (b.w + 8) * z * out(clamp(a / .3)); let x = x0 - Math.max(0, long - (V.W - 2 * x0));
       for (const [a, b, n, at, fast] of bits) { const q = out(clamp(a / .3)), e = b.w * z; if (x + e > -60) { const f = still || fast ? 1 : io(clamp(a / .5)), src = /tool_finished|reserved|exit|CHANGED/.test(n) ? [this.tx, this.gy - 190 * this.h] : [this.ax + 40, this.gy - 240 * this.s], cx = x + e / 2; b.draw(g, mix(src[0], cx, f), mix(src[1], y, f) - Math.sin(f * Math.PI) * 26, 0, z * mix(.35, 1, f)); this.hits.push({ a: x, b: x + e, at }); } x += (e + 8 * z) * q; }
     },
-    reset() { this.hold = true; this.mine = false; this.show(0); },
+    reset() { this.rest(); this.hold = true; },
     /** every picture once, unseen, so that its paper is cut before anybody comes */
-    ahead(V, see) { this.size(V); for (let i = 0; i < 9; i++) for (const ph of i ? ["n", "b", "x"] : ["b"]) { this.show(i, ph); const end = ph === "b" ? L[i].long + 2 : ph === "n" ? 1.2 : this.end + 1; for (let t = ph === "b" ? .02 : 1; t < end; t += ph === "x" && t < this.from ? .4 : .24) { this.t = t; see(); } if (i === 1 && ph === "b") for (const yes of [true, false]) { this.ans = { yes, t: 0 }; for (let u = .02; u < 1.6; u += .1) { this.ans.t = u; see(); } } } this.reset(); } };
+    ahead(V, see) { this.size(V); for (let i = 1; i < 9; i++) for (const ph of ["n", "b", "x"]) { this.show(i, ph); const end = ph === "b" ? L[i].long + 2 : ph === "n" ? 1.2 : this.end + 1; for (let t = ph === "b" ? .02 : 1; t < end; t += ph === "x" && t < this.from ? .4 : .24) { this.t = t; see(); } if (i === 1 && ph === "b") for (const yes of [true, false]) { this.ans = { yes, t: 0 }; for (let u = .02; u < 1.6; u += .1) { this.ans.t = u; see(); } } } this.reset(); } };
 };
