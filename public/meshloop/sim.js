@@ -148,9 +148,11 @@
     if (!F.V.W) return setTimeout(ahead, 200); fit(); const pile = [], see = (s) => { for (const b of wanted(() => { F.back(s.g, 0, 0); s.it.draw(s.g, 1, F.V); })) if (!pile.includes(b)) pile.push(b); };
     attacks.ahead(F.V, () => see(slides[0])); pile.push(poker(), badge("×", "#a92508"), tick(1.4));
     models.size(F.V); models.flip(0); models.flip(1); models.flip(2); for (let i = 0; i < 300; i++) { if (i === 160) models.flip(0); models.step(.05); if (!(i % 3)) see(slides[1]); }
-    for (const b of pile) b.bake(F.k); models.reset(); pull = 0; load(["n1", "b1", "x1"]); if (cur === 1) here(true); for (const i of ["yes", "no"]) $(i).was = null;
+    for (const b of pile) b.bake(F.k); models.reset(); pull = 0; load(["n1", "b1", "x1"]); if (cur) here(true); for (const i of ["yes", "no"]) $(i).was = null;
   }
   setTimeout(ahead, 60);
+  /* a link to #attacks or #models opens there, not at the top */
+  if (!still && (cur = slides.findIndex((s) => "#" + s.id === location.hash) + 1)) marks();
   addEventListener("resize", () => was = ""); document.fonts?.ready.then(() => was = ""); requestAnimationFrame((n) => { last = n; frame(n); });
   /** for the tests */
   window.meshloopSim = { slides, attacks, models, go, quiet: hush, LAST, get cur() { return cur; }, get moving() { return !!move; }, get pull() { return pull; }, get voice() { return { told, asleep, on: voice, plays: !au.paused && au.currentTime > 0, time: au.currentTime }; } };
