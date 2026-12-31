@@ -1,0 +1,52 @@
+# For api/realtest.py, the Python function behind /real-test. Made with:
+#   printf 'meshloop[otel] @ git+https://github.com/Raushan0303/agent-mesh@<commit>\nopentelemetry-sdk>=1.30\n' |
+#     uv pip compile - --python-version 3.12 --python-platform x86_64-manylinux_2_34
+# The same commit is in public/real-test/order.py; a test checks that.
+annotated-types==0.9.0
+    # via pydantic
+anyio==4.17.0
+    # via
+    #   httpx
+    #   meshloop
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
+h11==0.16.0
+    # via httpcore
+httpcore==1.0.9
+    # via
+    #   httpx
+    #   meshloop
+httpx==0.29.0
+    # via meshloop
+idna==3.22
+    # via
+    #   anyio
+    #   httpx
+meshloop @ git+https://github.com/Raushan0303/agent-mesh@6e8bfc3e820f578a578bd8624528fce047e034ac
+    # the SDK under test: its public repository, at the commit the page shows
+opentelemetry-api==1.46.2
+    # via
+    #   meshloop
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+opentelemetry-sdk==1.46.2
+    # for the trace in the download
+opentelemetry-semantic-conventions==0.67b2
+    # via opentelemetry-sdk
+pydantic==2.14.4
+    # via meshloop
+pydantic-core==2.50.5
+    # via pydantic
+typing-extensions==4.16.0
+    # via
+    #   anyio
+    #   opentelemetry-api
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+    #   pydantic
+    #   pydantic-core
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via pydantic
